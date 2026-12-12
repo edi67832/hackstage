@@ -56,7 +56,7 @@ export function CloseIcon({ className = "size-5" }: { className?: string }) {
   );
 }
 
-export function VerifiedBadge({ label = "Verified artist", compact = false }: { label?: string; compact?: boolean }) {
+export function VerifiedBadge({ label = "Verified creator", compact = false }: { label?: string; compact?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1 rounded-full bg-key px-2.5 py-0.5 text-xs font-bold text-ink">
       <CheckIcon className="size-3.5" />

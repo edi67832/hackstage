@@ -143,7 +143,7 @@ export function ArtistProfileSheet({
             <div className="mt-6 rounded-xl border-2 border-ink bg-wall p-4 text-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-soft">Artist Collab &amp; Opening Act Scout</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-soft">Creator Collab &amp; Opening Act Scout</p>
                   <p className="mt-0.5 font-bold">{meta.scoutName}</p>
                 </div>
                 <button

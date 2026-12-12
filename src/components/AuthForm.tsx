@@ -31,13 +31,13 @@ const GENRE_INTERESTS: { id: Interest; label: string }[] = [
 const ROLES: { id: Role; title: string; text: string }[] = [
   {
     id: "creator",
-    title: "Artist / Creator",
-    text: "Get verified, collaborate with other artists through scouts, and reply to public business campaigns.",
+    title: "Creator",
+    text: "Get verified, collaborate with other creators through scouts, and reply to public business campaigns.",
   },
   {
     id: "business",
     title: "Business",
-    text: "Publish public promotion campaigns, discover fitting artists, and message them directly.",
+    text: "Publish public promotion campaigns, discover fitting creators, and message them directly.",
   },
 ];
 
@@ -112,7 +112,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     e.preventDefault();
     setError("");
     if (signup && !role) {
-      setError("Choose an Artist / Creator or a Business account.");
+      setError("Choose a Creator or a Business account.");
       return;
     }
     if (showArtistVerify) {
@@ -126,7 +126,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         !localBuzz.trim() ||
         !demoTitle.trim()
       ) {
-        setError("Please fill in all required artist verification fields (or click Fill in an example artist).");
+        setError("Please fill in all required creator verification fields (or click Fill in an example creator).");
         return;
       }
       setBusy(true);
@@ -168,17 +168,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           id: user.creatorId ?? user.id,
           name: user.username,
           handle: `@${user.username}`,
-          specialization: "Verified Artist / Creator",
+          specialization: "Verified Creator",
           setup: "Solo",
           city: "Bucharest",
           spotifyUrl: `https://open.spotify.com/artist/${user.username}`,
           spotifyListeners: 4500,
-          localBuzz: "Verified CreatorMatch artist account",
+          localBuzz: "Verified CreatorMatch creator account",
           demoTitle: "Live Session",
           vibe: ["authentic", "energetic"],
           interests: ["music", "pop", "festivals"],
           fee: 400,
-          bio: `Verified artist account (@${user.username}).`,
+          bio: `Verified creator account (@${user.username}).`,
           verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
         });
       }
@@ -205,7 +205,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             {signup ? "Join the casting" : "Start earning money now"}
           </h1>
           <p className="mt-6 max-w-[42ch] leading-relaxed md:text-lg">
-            Brands find creators by fit, not by followers. Artists get verified, collaborate through scouts, and reply to public campaigns.
+            Brands find creators by fit, not by followers. Creators get verified, collaborate through scouts, and reply to public campaigns.
           </p>
         </div>
 
@@ -217,7 +217,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             <h2 className="display mt-3 text-4xl">We&apos;re verifying your account</h2>
             <p className="mt-3 text-sm leading-relaxed text-soft">
               We sent a confirmation email to <strong className="text-ink">{submittedRequest.email}</strong> letting you
-              know your artist profile is under review. Your account (
+              know your creator profile is under review. Your account (
               <strong className="text-ink">@{submittedRequest.username}</strong>) will be created and activated as soon
               as our team gives the final green light.
             </p>
@@ -271,7 +271,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 onClick={fillExampleArtist}
                 className="rounded-full bg-floor px-3.5 py-1.5 text-xs font-bold text-ink hover:bg-key"
               >
-                Fill in an example artist
+                Fill in an example creator
               </button>
             )}
           </div>
@@ -336,7 +336,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {showArtistVerify && (
             <div className="mt-6 space-y-4 border-t border-line pt-5">
               <div>
-                <p className="text-sm font-bold">Artist verification details</p>
+                <p className="text-sm font-bold">Creator verification details</p>
                 <p className="text-xs text-soft">Scouts and businesses review these exact details.</p>
               </div>
 
@@ -347,14 +347,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="artist@example.com"
+                  placeholder="creator@example.com"
                   className={input}
                 />
               </label>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-bold">
-                  Artist or band name <span className="text-alert">*</span>
+                  Creator or team name <span className="text-alert">*</span>
                   <input
                     required
                     value={artistName}
@@ -468,7 +468,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  Short artist bio
+                  Short creator bio
                   <input
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
@@ -537,7 +537,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 : "Logging in…"
               : signup
                 ? showArtistVerify
-                  ? "Submit for artist verification"
+                  ? "Submit for creator verification"
                   : "Create business account"
                 : "Log in"}
           </button>

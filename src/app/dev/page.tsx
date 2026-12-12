@@ -77,9 +77,9 @@ export default function DevReviewQueuePage() {
             <span className="inline-flex rounded-full bg-ink px-3 py-1 text-xs font-bold text-key">
               DEVELOPER MODERATION · MANUAL GREEN LIGHT
             </span>
-            <h1 className="display mt-3 text-[clamp(2.8rem,5.8vw,4.8rem)]">Artist verification queue</h1>
+            <h1 className="display mt-3 text-[clamp(2.8rem,5.8vw,4.8rem)]">Creator verification queue</h1>
             <p className="mt-2 max-w-[62ch] text-soft">
-              Every artist signup runs through the automated AI pre-check first, then lands here with a verification
+              Every creator signup runs through the automated AI pre-check first, then lands here with a verification
               Link Tree. Accounts are created <strong>only</strong> after you click Approve.
             </p>
           </div>
@@ -115,7 +115,7 @@ export default function DevReviewQueuePage() {
         {requests && visible.length === 0 && (
           <div className="mt-8 rounded-2xl border border-dashed border-line bg-floor/50 p-10 text-center">
             <p className="text-lg font-bold">No {filter === "all" ? "" : filter} verification requests</p>
-            <p className="mt-1 text-sm text-soft">New artist signups from /signup will appear here automatically.</p>
+            <p className="mt-1 text-sm text-soft">New creator signups from /signup will appear here automatically.</p>
           </div>
         )}
 
@@ -199,7 +199,7 @@ export default function DevReviewQueuePage() {
                       Manual Verification Link Tree
                     </p>
                     <p className="mt-1 text-xs text-soft">
-                      Open these links to manually confirm the artist&apos;s real content matches their description:
+                      Open these links to manually confirm the creator&apos;s real content matches their description:
                     </p>
                     <ul className="mt-3 space-y-2">
                       {req.botReport.linkTree.map((item) => (

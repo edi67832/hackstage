@@ -25,9 +25,9 @@ export default function InboxPage() {
   const [replyFee, setReplyFee] = useState("");
   const isCreator = user?.role === "creator";
 
-  const artistId = store.verifiedProfile?.id ?? user?.id ?? "artist";
-  const artistName = store.verifiedProfile?.name ?? user?.username ?? "Verified Artist";
-  const artistHandle = store.verifiedProfile?.handle ?? `@${user?.username ?? "artist"}`;
+  const artistId = store.verifiedProfile?.id ?? user?.id ?? "creator";
+  const artistName = store.verifiedProfile?.name ?? user?.username ?? "Verified Creator";
+  const artistHandle = store.verifiedProfile?.handle ?? `@${user?.username ?? "creator"}`;
 
   // Reload when the notification count changes, so a new offer appears on its own.
   useEffect(() => {
@@ -84,7 +84,7 @@ export default function InboxPage() {
                     </div>
                     <div className="text-right">
                       <p className="display text-3xl tabular-nums">{euro(ann.brief.budget)}</p>
-                      <p className="text-xs text-soft">~{euro(perCreator)} / artist</p>
+                      <p className="text-xs text-soft">~{euro(perCreator)} / creator</p>
                     </div>
                   </div>
 

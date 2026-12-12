@@ -28,14 +28,14 @@ export function PublicAnnouncementBoard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
-            Public campaigns · Visible to all artists
+            Public campaigns · Visible to all creators
           </span>
           <h2 id="pub-ann-heading" className="display mt-3 text-[clamp(2.4rem,4.8vw,4rem)]">
             Your live announcements
           </h2>
           <p className="mt-2 max-w-[58ch] text-soft">
-            Every published announcement is visible to all verified artists so anyone can apply — and below you can
-            also message artists who might be a great fit privately.
+            Every published announcement is visible to all verified creators so anyone can apply — and below you can
+            also message creators who might be a great fit privately.
           </p>
         </div>
       </div>
@@ -81,19 +81,19 @@ export function PublicAnnouncementBoard() {
           <div className="text-right">
             <p className="display text-4xl tabular-nums">{euro(active.brief.budget)}</p>
             <p className="text-xs font-semibold text-soft">
-              Budget · {active.brief.creatorsWanted} artist{active.brief.creatorsWanted === 1 ? "" : "s"} wanted
+              Budget · {active.brief.creatorsWanted} creator{active.brief.creatorsWanted === 1 ? "" : "s"} wanted
             </p>
           </div>
         </div>
 
-        {/* Incoming public responses from artists */}
+        {/* Incoming public responses from creators */}
         <div className="mt-6">
           <h4 className="text-lg font-bold">
-            Artist replies ({active.artistResponses.length})
+            Creator replies ({active.artistResponses.length})
           </h4>
           {active.artistResponses.length === 0 ? (
             <p className="mt-2 rounded-xl bg-floor p-4 text-sm text-soft">
-              No artist replies yet. Verified artists can see this announcement in their <strong>Open Campaigns</strong>{" "}
+              No creator replies yet. Verified creators can see this announcement in their <strong>Open Campaigns</strong>{" "}
               feed and reply even if you don&apos;t invite them privately.
             </p>
           ) : (
@@ -118,11 +118,11 @@ export function PublicAnnouncementBoard() {
           )}
         </div>
 
-        {/* Artists that might be interested (optional private outreach) */}
+        {/* Creators that might be interested (optional private outreach) */}
         <div className="mt-8 border-t border-line pt-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h4 className="display text-3xl">Artists that might be interested</h4>
+              <h4 className="display text-3xl">Creators that might be interested</h4>
               <p className="mt-1 text-sm text-soft">
                 Matched by fit score for this announcement. Optionally send a private message to invite them directly.
               </p>

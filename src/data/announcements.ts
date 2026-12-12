@@ -50,7 +50,7 @@ export const SEED_ANNOUNCEMENTS: PublicAnnouncement[] = [
     postedBy: "Nordic Streetwear",
     postedAt: "9 Dec",
     description:
-      "Dropping a limited skate & stage sneaker capsule in Cluj and Bucharest. Open to hip-hop artists, bands, and street culture creators who want paid promo + free tour gear.",
+      "Dropping a limited skate & stage sneaker capsule in Cluj and Bucharest. Open to hip-hop creators, bands, and street culture creators who want paid promo + free tour gear.",
     brief: {
       brand: "Nordic Streetwear",
       product: "Stage Runner Capsule",

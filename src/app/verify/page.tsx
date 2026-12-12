@@ -121,13 +121,12 @@ export default function VerifyPage() {
         <div className="roll" />
         <div className={`${wrap} py-10 md:py-14`}>
           <div className="max-w-2xl">
-            <VerifiedBadge label="Artist verification" />
+            <VerifiedBadge label="Creator verification" />
             <h1 className="display mt-3 text-[clamp(3rem,6.5vw,5.4rem)]">
-              Prove your craft. Unlock the Studio.
+              Prove your craft. Get verified.
             </h1>
             <p className="mt-4 leading-relaxed text-ink/85 md:text-lg">
-              To get in front of headliners&apos; scouts and unlock the Artist Studio, where you pitch for opening act
-              slots, verify your Spotify presence and local traction.
+              To get in front of scouts and businesses, verify your Spotify presence and local traction.
             </p>
           </div>
         </div>
@@ -142,7 +141,7 @@ export default function VerifyPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-xl font-bold">Artist verification form</h2>
+                <h2 className="text-xl font-bold">Creator verification form</h2>
                 <p className="text-sm text-soft">Takes 30 seconds — scouts review these exact details.</p>
               </div>
               <button
@@ -150,17 +149,17 @@ export default function VerifyPage() {
                 onClick={fillExample}
                 className="rounded-full bg-floor px-4 py-2 text-xs font-bold text-ink hover:bg-key"
               >
-                Fill in an example artist
+                Fill in an example creator
               </button>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Artist or band name" required>
+              <Field label="Creator or team name" required>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Tarcătu & The Echoes"
+                  placeholder="e.g. Selly & Global Records"
                   className={inputCls}
                 />
               </Field>
@@ -259,7 +258,7 @@ export default function VerifyPage() {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Short artist bio">
+              <Field label="Short creator bio">
                 <input
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
@@ -317,7 +316,7 @@ export default function VerifyPage() {
                   ? "Verifying Spotify & local proof…"
                   : isDevOverride
                     ? "Enter Developer Artist Studio →"
-                    : "Verify my artist profile & unlock Studio"}
+                    : "Verify my creator profile"}
               </button>
             </div>
           </form>

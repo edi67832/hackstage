@@ -54,7 +54,7 @@ const COLUMNS: Record<number, string> = {
 
 const DEV_MODES: { id: DevView; label: string }[] = [
   { id: "developer", label: "Developer" },
-  { id: "creator", label: "Artist" },
+  { id: "creator", label: "Creator" },
   { id: "business", label: "Business" },
 ];
 
@@ -67,7 +67,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
 
   const tabs: Tab[] = isDevFull
     ? [{ id: "verify", label: "Review Queue", href: "/dev", ready: true, active: current === "dev" }]
-    : [{ id: "artists", label: copy.artists, href: "/artists", ready: true, active: current === "artists" }];
+    : [{ id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" }];
   let subTabs: SubTab[] = [];
 
   const requestCount = Object.keys(scoutApplications).length;
@@ -175,7 +175,7 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
     if (!updated) return;
     if (mode === "developer") router.push("/dev");
     else if (mode === "business") router.push("/studio/brief");
-    else if (mode === "creator") router.push("/artists");
+    else if (mode === "creator") router.push("/creators");
   }
 
   return (
