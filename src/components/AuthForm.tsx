@@ -31,6 +31,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const signup = mode === "signup";
+  const wanted = params.get("next");
+  // Only paths inside the app: browsers read both "//" and "/\\" as another site.
+  const next = wanted && /^\/(?![/\\])/.test(wanted) ? wanted : null;
+  const keepNext = next ? `?next=${encodeURIComponent(next)}` : "";
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,12 +46,13 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setBusy(true);
     try {
       const { user } = await post<{ user: SessionUser }>(`/api/auth/${mode}`, { username, password, role });
-      store.reset();
+      store.clearAccount({ keepTickets: true });
       setUser(user);
       await refresh();
-      const next = params.get("next");
-      const safe = next && next.startsWith("/") && !next.startsWith("//") ? next : null;
-      router.replace(safe && user.role === "business" ? safe : homeFor(user));
+      // A page the other kind of account owns sends them home by itself. New creators fill in
+      // their profile first, unless they came to get verified for the studio.
+      const ready = user.role === "business" || user.listed || next?.startsWith("/verify");
+      router.replace(next && ready ? next : homeFor(user));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setBusy(false);
@@ -140,7 +145,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
           <p className="mt-5 text-center text-sm">
             {signup ? "Already have an account? " : "New here? "}
-            <Link href={signup ? "/login" : "/signup"} className={textLink}>
+            <Link href={`${signup ? "/login" : "/signup"}${keepNext}`} className={textLink}>
               {signup ? "Log in" : "Create an account"}
             </Link>
           </p>

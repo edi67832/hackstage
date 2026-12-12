@@ -136,7 +136,7 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
           Creators you worked with
         </h2>
         {creators.length === 0 ? (
-          <Empty text="No offers in this period." action={<Link href="/" className={textLink}>Write a brief</Link>} />
+          <Empty text="No offers in this period." action={<Link href="/studio/brief" className={textLink}>Write a brief</Link>} />
         ) : (
           <PeopleTable
             head={["Creator", "Offers", "Posts", "Paid", "Views", "Latest"]}

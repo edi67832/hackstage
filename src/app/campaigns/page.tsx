@@ -41,7 +41,7 @@ export default function CampaignsPage() {
           <div className="mt-10 max-w-[50ch] rounded-xl bg-floor p-6 md:p-8">
             <p className="display text-4xl">Nothing sent yet</p>
             <p className="mt-3 leading-relaxed text-soft">Write a brief, pick your cast and send them offers. Their answers show up here.</p>
-            <Link href="/" className={`${button.primary} mt-6`}>
+            <Link href="/studio/brief" className={`${button.primary} mt-6`}>
               Write a brief
             </Link>
           </div>

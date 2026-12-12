@@ -170,7 +170,7 @@ export function SentCampaignScreen() {
             <Link href="/campaigns" className={`${button.quiet} max-md:w-full`}>
               All sent campaigns
             </Link>
-            <Link href="/" className={`${button.quiet} max-md:w-full`}>
+            <Link href="/studio/brief" className={`${button.quiet} max-md:w-full`}>
               Start a new brief
             </Link>
           </>

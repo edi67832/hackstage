@@ -190,3 +190,117 @@ export type CreatorStats = {
   toPost: { id: string; brand: string; product: string; fee: number; postBy: string }[];
   pending: number;
 };
+
+// ---------- Events, artists and the studio ----------
+
+export type ArtistReview = {
+  id: string;
+  author: string;
+  role: string;
+  rating: number;
+  text: string;
+  date: string;
+};
+
+export type ArtistMeta = {
+  verified: boolean;
+  /** e.g. "Guitar & vocals", "DJ & live synth", "4-piece indie band" */
+  specialization: string;
+  /** e.g. "Solo", "Duo", "4-piece crew" */
+  setup: string;
+  rating: number;
+  reviewCount: number;
+  spotifyListeners?: number;
+  /** Local proof / traction, e.g. "Regular at Expirat & University campus nights" */
+  localBuzz: string;
+  /** Named scout representing this artist's team, if they headline shows */
+  scoutName?: string;
+  scoutEmail?: string;
+  scoutPhone?: string;
+  reviews: ArtistReview[];
+};
+
+export type VerifiedArtistProfile = {
+  id: string;
+  name: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotifyUrl: string;
+  spotifyListeners: number;
+  localBuzz: string;
+  demoTitle: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  fee: number;
+  bio: string;
+  verifiedAt: string;
+};
+
+export type ScoutSlot = {
+  scoutName: string;
+  scoutTeam: string;
+  scoutEmail: string;
+  scoutPhone: string;
+  roleTitle: string;
+  feeEur: number;
+  setLength: string;
+  requirements: string[];
+  vibe: Vibe[];
+  targetInterests: Interest[];
+  interviewQuestion: string;
+};
+
+export type EventItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  date: string;
+  time: string;
+  doorsOpen: string;
+  venue: string;
+  city: string;
+  genre: string;
+  priceEur: number;
+  ticketsLeft: number;
+  headlinerId: string;
+  openingActIds: string[];
+  backdrop: string;
+  description: string;
+  scoutSlot?: ScoutSlot;
+};
+
+export type TicketOrder = {
+  id: string;
+  eventId: string;
+  quantity: number;
+  totalEur: number;
+  purchasedAt: string;
+};
+
+export type ScoutApplicationStatus = "requested" | "accepted" | "declined" | "suggested";
+
+export type ScoutApplication = {
+  eventId: string;
+  /** First convincing pitch sent to the scout alongside your public verified profile */
+  pitch: string;
+  /** Public artist stats attached automatically (never private credentials) */
+  attachedProfile: {
+    name: string;
+    handle: string;
+    specialization: string;
+    setup: string;
+    city: string;
+    spotifyListeners: number;
+    localBuzz: string;
+    demoTitle: string;
+  };
+  fitScore: number;
+  scoutVerdict: string;
+  scoutNotes: string[];
+  offerFee: number;
+  status: ScoutApplicationStatus;
+  counterNote?: string;
+  submittedAt: string;
+};

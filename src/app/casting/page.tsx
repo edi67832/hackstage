@@ -31,7 +31,7 @@ export default function CastingPage() {
   useEffect(() => {
     if (!store.ready) return;
     if (!brief) {
-      router.replace("/");
+      router.replace("/studio/brief");
       return;
     }
     if (matches) return;
@@ -150,7 +150,7 @@ export default function CastingPage() {
             <p className="mt-4 leading-relaxed text-soft">
               Try a bigger budget, a wider age range or more platforms. The demo has 20 creators, all in Romania.
             </p>
-            <button className={`${button.primary} mt-6`} onClick={() => router.push("/")}>
+            <button className={`${button.primary} mt-6`} onClick={() => router.push("/studio/brief")}>
               Change the brief
             </button>
           </div>

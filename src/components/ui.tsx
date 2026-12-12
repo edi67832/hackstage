@@ -55,3 +55,24 @@ export function CloseIcon({ className = "size-5" }: { className?: string }) {
     </svg>
   );
 }
+
+export function VerifiedBadge({ label = "Verified artist", compact = false }: { label?: string; compact?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-key px-2.5 py-0.5 text-xs font-bold text-ink">
+      <CheckIcon className="size-3.5" />
+      {!compact && <span>{label}</span>}
+    </span>
+  );
+}
+
+export function StarRating({ rating, count }: { rating: number; count?: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums">
+      <svg viewBox="0 0 24 24" className="size-4 fill-ink text-ink" aria-hidden="true">
+        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z" />
+      </svg>
+      <span>{rating.toFixed(1)}</span>
+      {count !== undefined && <span className="font-normal text-soft">({count})</span>}
+    </span>
+  );
+}

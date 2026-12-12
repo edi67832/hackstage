@@ -68,20 +68,23 @@ export function useSession(): Session {
 
 export const homeFor = (user: SessionUser) => (user.role === "creator" && !user.listed ? "/profile" : "/dashboard");
 
+/** Who a page is for: one kind of account, any account, or everyone ("public", no login needed). */
+export type Access = Role | "any" | "public";
+
 /**
  * Keeps a page to one kind of account ("any" lets both in). Sends signed-out visitors to the login page
  * and the other kind of account to its own home. Returns the user once it's allowed.
  */
-export function useRequireRole(role: Role | "any"): SessionUser | null {
+export function useRequireRole(role: Access): SessionUser | null {
   const { user } = useSession();
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (user === undefined) return;
+    if (user === undefined || role === "public") return;
     if (user === null) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     else if (role !== "any" && user.role !== role) router.replace(homeFor(user));
   }, [user, role, router, pathname]);
-  return user && (role === "any" || user.role === role) ? user : null;
+  return user && (role === "any" || role === "public" || user.role === role) ? user : null;
 }
 
 export async function getJson<T>(url: string): Promise<T> {
