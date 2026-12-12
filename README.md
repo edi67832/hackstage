@@ -8,9 +8,7 @@ CREATORMATCH helps brands find the right content creators without hours of searc
 
 ## Promo Video
 
-[![Watch the CREATORMATCH 24s Promo Video with Voiceover](promo-video/promo_thumbnail.png)](https://github.com/edi67832/hackstage/blob/main/promo-video/creatormatch_promo_24s_voiceover.mp4)
-
-▶ **[Watch the 24s promo video with voiceover (`promo-video/creatormatch_promo_24s_voiceover.mp4`)](promo-video/creatormatch_promo_24s_voiceover.mp4)**
+https://github.com/user-attachments/assets/b56530fa-de36-46c4-9818-fd9f08d2aaa1
 
 ## How it works
 
