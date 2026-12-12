@@ -8,9 +8,11 @@
 // The frame also keeps each page to its kind of account.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { t } from "@/lib/i18n";
 import { useRequireRole, useSession, type Access } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import type { SessionUser } from "@/lib/types";
+import { LanguageSelect } from "./LanguageSelect";
 import { Wordmark, wrap } from "./ui";
 
 export type Step =
@@ -47,44 +49,45 @@ type SubTab = { id: Step; label: string; href: string; ready: boolean; badge?: n
 const COLUMNS: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5" };
 
 export function Shell({ current, role = "business", children }: { current: Step; role?: Access; children: React.ReactNode }) {
-  const { brief, picked, verifiedProfile, scoutApplications } = useStore();
+  const { brief, picked, verifiedProfile, scoutApplications, lang } = useStore();
+  const copy = t(lang).nav;
   const { user: session, unread } = useSession();
   const user = useRequireRole(role);
 
   const tabs: Tab[] = [
-    { id: "events", label: "Events", href: "/", ready: true, active: current === "events" },
-    { id: "artists", label: "Artists", href: "/artists", ready: true, active: current === "artists" },
+    { id: "events", label: copy.events, href: "/", ready: true, active: current === "events" },
+    { id: "artists", label: copy.artists, href: "/artists", ready: true, active: current === "artists" },
   ];
   let subTabs: SubTab[] = [];
 
   if (session?.role === "business") {
     tabs.push(
-      { id: "dashboard", label: "Dashboard", href: "/dashboard", ready: true, active: current === "dashboard" },
-      { id: "campaigns", label: "Campaigns", href: "/studio/brief", ready: true, active: CAMPAIGN_STEPS.includes(current), badge: unread },
+      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
+      { id: "campaigns", label: copy.campaigns, href: "/studio/brief", ready: true, active: CAMPAIGN_STEPS.includes(current), badge: unread },
     );
     if (CAMPAIGN_STEPS.includes(current)) {
       subTabs = [
-        { id: "brief", label: "Brief", href: "/studio/brief", ready: true },
-        { id: "casting", label: "Casting", href: "/casting", ready: Boolean(brief) },
-        { id: "campaign", label: "Campaign", href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
-        { id: "campaigns", label: "Sent", href: "/campaigns", ready: true, badge: unread },
+        { id: "brief", label: copy.brief, href: "/studio/brief", ready: true },
+        { id: "casting", label: copy.casting, href: "/casting", ready: Boolean(brief) },
+        { id: "campaign", label: copy.campaign, href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
+        { id: "campaigns", label: copy.sent, href: "/campaigns", ready: true, badge: unread },
       ];
     }
   } else if (session?.role === "creator") {
     const listed = Boolean(session.listed);
     tabs.push(
-      { id: "dashboard", label: "Dashboard", href: "/dashboard", ready: listed, active: current === "dashboard" },
-      { id: "inbox", label: "Offers", href: "/inbox", ready: listed, active: current === "inbox", badge: unread },
-      { id: "studio", label: "Studio", href: "/studio", ready: true, active: STUDIO_STEPS.includes(current) },
+      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: listed, active: current === "dashboard" },
+      { id: "inbox", label: copy.offers, href: "/inbox", ready: listed, active: current === "inbox", badge: unread },
+      { id: "studio", label: copy.studio, href: "/studio", ready: true, active: STUDIO_STEPS.includes(current) },
     );
     if (STUDIO_STEPS.includes(current) && verifiedProfile) {
       subTabs = [
-        { id: "studio", label: "Open slots", href: "/studio", ready: true },
-        { id: "requests", label: "Requests", href: "/studio/requests", ready: true, badge: Object.keys(scoutApplications).length },
+        { id: "studio", label: copy.openSlots, href: "/studio", ready: true },
+        { id: "requests", label: copy.requests, href: "/studio/requests", ready: true, badge: Object.keys(scoutApplications).length },
       ];
     }
   } else if (session === null) {
-    tabs.push({ id: "verify", label: "Get verified", href: "/verify", ready: true, active: current === "verify" });
+    tabs.push({ id: "verify", label: copy.getVerified, href: "/verify", ready: true, active: current === "verify" });
   }
 
   return (
@@ -92,22 +95,22 @@ export function Shell({ current, role = "business", children }: { current: Step;
       <header className="shrink-0">
         <div className={`${wrap} flex h-16 items-center justify-between gap-4 md:h-20`}>
           <Wordmark />
-          <nav aria-label="Main" className="hidden gap-5 md:flex lg:gap-8">
-            {tabs.map((t) => (
-              <TextTab key={t.id} tab={t} active={t.active} className="border-b-[3px] border-transparent py-1 aria-[current=page]:border-ink" />
+          <nav aria-label={copy.mainLabel} className="hidden gap-5 md:flex lg:gap-8">
+            {tabs.map((tab) => (
+              <TextTab key={tab.id} tab={tab} active={tab.active} className="border-b-[3px] border-transparent py-1 aria-[current=page]:border-ink" />
             ))}
           </nav>
           <Account user={session} onProfile={current === "profile"} />
         </div>
         {subTabs.length > 0 && (
-          <nav aria-label="In this section" className="bg-floor">
+          <nav aria-label={copy.stepsLabel} className="bg-floor">
             <div className={`${wrap} flex gap-6 overflow-x-auto`}>
-              {subTabs.map((t) => (
+              {subTabs.map((tab) => (
                 <TextTab
-                  key={t.id}
-                  tab={t}
-                  active={t.id === current}
-                  quietBadge={t.id === "requests"}
+                  key={tab.id}
+                  tab={tab}
+                  active={tab.id === current}
+                  quietBadge={tab.id === "requests"}
                   className="min-h-11 shrink-0 text-sm aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                 />
               ))}
@@ -119,29 +122,29 @@ export function Shell({ current, role = "business", children }: { current: Step;
       <main className="flex flex-1 flex-col">{role === "public" || user ? children : null}</main>
 
       <nav
-        aria-label="Main"
+        aria-label={copy.mainLabel}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className={`grid h-16 ${COLUMNS[tabs.length]}`}>
-          {tabs.map((t) => {
+          {tabs.map((tab) => {
             const inner = (
               <>
                 <span className="relative">
                   <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-                    {ICONS[t.id]}
+                    {ICONS[tab.id]}
                   </svg>
-                  <Badge count={t.badge} className="absolute -top-1.5 -right-3" />
+                  <Badge count={tab.badge} className="absolute -top-1.5 -right-3" />
                 </span>
-                {t.label}
+                {tab.label}
               </>
             );
             const cls = "flex flex-col items-center justify-center gap-0.5 text-xs font-semibold";
-            return t.ready ? (
-              <Link key={t.id} href={t.href} aria-current={t.active ? "page" : undefined} className={`${cls} text-soft aria-[current=page]:text-ink`}>
+            return tab.ready ? (
+              <Link key={tab.id} href={tab.href} aria-current={tab.active ? "page" : undefined} className={`${cls} text-soft aria-[current=page]:text-ink`}>
                 {inner}
               </Link>
             ) : (
-              <span key={t.id} className={`${cls} text-soft/45`}>
+              <span key={tab.id} className={`${cls} text-soft/45`}>
                 {inner}
               </span>
             );
@@ -174,23 +177,26 @@ function TextTab({
 }
 
 function Badge({ count, className = "" }: { count?: number; className?: string }) {
+  const { lang } = useStore();
   if (!count) return null;
   return (
     <span className={`inline-flex min-w-5 items-center justify-center rounded-full bg-alert px-1.5 text-xs leading-5 font-bold text-white ${className}`}>
       {count}
-      <span className="sr-only"> new</span>
+      <span className="sr-only"> {t(lang).nav.new}</span>
     </span>
   );
 }
 
+// Icons on phones, where the wordmark and language switch need the room; words from sm up.
 const accountLink =
-  "inline-flex min-h-11 shrink-0 items-center font-semibold underline decoration-ink/30 decoration-2 underline-offset-4 hover:decoration-ink";
+  "inline-flex min-h-11 min-w-8 shrink-0 items-center justify-center font-semibold underline decoration-ink/30 decoration-2 underline-offset-4 hover:decoration-ink";
 
 function Account({ user, onProfile }: { user: SessionUser | null | undefined; onProfile: boolean }) {
   const router = useRouter();
   const { setUser } = useSession();
   const store = useStore();
-  const tickets = store.tickets.reduce((sum, t) => sum + t.quantity, 0);
+  const copy = t(store.lang).nav;
+  const tickets = store.tickets.reduce((sum, order) => sum + order.quantity, 0);
 
   async function logout() {
     await post("/api/auth/logout", {}).catch(() => undefined);
@@ -200,31 +206,44 @@ function Account({ user, onProfile }: { user: SessionUser | null | undefined; on
   }
 
   return (
-    <div className="flex min-w-0 items-center gap-4 text-sm">
+    <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-4">
       {tickets > 0 && (
         <Link href="/#my-tickets" className="hidden shrink-0 rounded-full bg-floor px-3 py-1.5 font-semibold hover:bg-line/70 lg:inline-flex">
-          {tickets} {tickets === 1 ? "ticket" : "tickets"}
+          {copy.tickets(tickets)}
         </Link>
       )}
+      <LanguageSelect />
       {user === null && (
         <Link href="/login" className={accountLink}>
-          Log in
+          {copy.logIn}
         </Link>
       )}
       {user && (
         <>
           {user.role === "creator" ? (
-            <Link href="/profile" aria-current={onProfile ? "page" : undefined} title={user.username} className={accountLink}>
-              My profile
+            <Link href="/profile" aria-current={onProfile ? "page" : undefined} title={user.username} aria-label={copy.myProfile} className={accountLink}>
+              <AccountIcon>{ICONS.artists}</AccountIcon>
+              <span className="max-sm:hidden">{copy.myProfile}</span>
             </Link>
           ) : (
-            <span className="truncate text-soft max-sm:max-w-[9rem]">{user.username}</span>
+            <span className="truncate text-soft max-sm:hidden">{user.username}</span>
           )}
-          <button onClick={logout} className={accountLink}>
-            Log out
+          <button onClick={logout} aria-label={copy.logOut} className={accountLink}>
+            <AccountIcon>
+              <path d="M14 4H5v16h9M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" />
+            </AccountIcon>
+            <span className="max-sm:hidden">{copy.logOut}</span>
           </button>
         </>
       )}
     </div>
+  );
+}
+
+function AccountIcon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" className="size-6 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+      {children}
+    </svg>
   );
 }

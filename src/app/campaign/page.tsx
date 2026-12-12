@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { CampaignBoard } from "@/components/CampaignBoard";
 import { Shell } from "@/components/Shell";
 import { button } from "@/components/ui";
+import { t } from "@/lib/i18n";
 import { useSession } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
@@ -16,7 +17,8 @@ export default function CampaignPage() {
   const store = useStore();
   const router = useRouter();
   const { user } = useSession();
-  const { brief, picked, campaign, matches } = store;
+  const { brief, picked, campaign, matches, lang } = store;
+  const copy = t(lang).campaign;
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
@@ -38,9 +40,9 @@ export default function CampaignPage() {
     }
     if (campaign) return;
     let cancelled = false;
-    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked })
+    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked, lang })
       .then(({ campaign }) => !cancelled && store.update({ campaign }))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "We couldn't build the campaign."));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : copy.loadError));
     return () => {
       cancelled = true;
     };
@@ -58,12 +60,12 @@ export default function CampaignPage() {
     setSending(true);
     setSendError("");
     try {
-      const { id } = await post<{ id: string }>("/api/campaigns", { brief, campaign, creatorIds: picked });
+      const { id } = await post<{ id: string }>("/api/campaigns", { brief, campaign, creatorIds: picked, lang });
       // Leave first: clearing the draft while still here would bounce this page back to the brief.
       leaving.current = true;
       router.push(`/campaigns/${id}?sent=1`);
     } catch (e) {
-      setSendError(e instanceof Error ? e.message : "We couldn't send the offers.");
+      setSendError(e instanceof Error ? e.message : copy.sendError);
       setSending(false);
     }
   }
@@ -77,13 +79,13 @@ export default function CampaignPage() {
           creators={cast}
           fees={fees}
           changeCast
-          actions={(copy, copied) => (
+          actions={(copyPlan, copied) => (
             <>
               <button className={`${button.primary} max-md:w-full`} onClick={send} disabled={sending}>
-                {sending ? "Sending offers…" : `Send offers to ${cast.length} ${cast.length === 1 ? "creator" : "creators"}`}
+                {sending ? copy.sending : copy.sendOffers(cast.length)}
               </button>
-              <button className={`${button.quiet} max-md:w-full`} onClick={copy} aria-live="polite">
-                {copied || "Copy the plan"}
+              <button className={`${button.quiet} max-md:w-full`} onClick={copyPlan} aria-live="polite">
+                {copied || copy.copyPlan}
               </button>
               <button
                 className={`${button.quiet} max-md:w-full`}
@@ -92,7 +94,7 @@ export default function CampaignPage() {
                   router.push("/studio/brief");
                 }}
               >
-                Start a new brief
+                {copy.startNewBrief}
               </button>
               {sendError && (
                 <p role="alert" className="w-full font-semibold text-alert">
@@ -115,12 +117,12 @@ export default function CampaignPage() {
                     setAttempt((a) => a + 1);
                   }}
                 >
-                  Try again
+                  {copy.tryAgain}
                 </button>
               </div>
             ) : (
               <p role="status" className="display text-[clamp(3.4rem,6vw,5.5rem)]">
-                Writing your campaign…
+                {copy.writing}
               </p>
             )}
           </div>

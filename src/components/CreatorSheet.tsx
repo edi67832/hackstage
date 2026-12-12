@@ -6,19 +6,15 @@ import { useEffect, useRef } from "react";
 import { getArtistMeta } from "@/data/artists-meta";
 import { getCreator } from "@/data/creators";
 import { euro, formatFollowers, list } from "@/lib/format";
+import { INTEREST_LABEL, t } from "@/lib/i18n";
 import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
+import { useStore } from "@/lib/store";
 import type { Match } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
 import { Figure, paperOf } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button } from "./ui";
 
-const PARTS = [
-  ["audience", "Audience"],
-  ["content", "Content"],
-  ["engagement", "Reactions"],
-  ["budget", "Budget"],
-  ["brand", "Style"],
-] as const;
+const PART_KEYS = ["audience", "content", "engagement", "budget", "brand"] as const;
 
 export function CreatorSheet({
   match,
@@ -33,6 +29,9 @@ export function CreatorSheet({
   onPick: () => void;
   onClose: () => void;
 }) {
+  const { lang } = useStore();
+  const copy = t(lang).sheet;
+  const partLabels = t(lang).home.parts;
   const ref = useRef<HTMLDialogElement>(null);
   const c = match.creator;
   const meta = getArtistMeta(c);
@@ -60,7 +59,7 @@ export function CreatorSheet({
           <Figure id={c.id} className={`absolute inset-x-0 bottom-0 h-[96%] w-full ${match.fit < CUT_LINE ? "grayscale" : ""}`} />
           <button
             onClick={() => ref.current?.close()}
-            aria-label="Close"
+            aria-label={copy.close}
             className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-full bg-wall"
           >
             <CloseIcon />
@@ -88,7 +87,7 @@ export function CreatorSheet({
             </div>
             <p className="text-right">
               <span className="display block text-6xl">{match.fit}</span>
-              <span className="mt-1.5 block text-sm whitespace-nowrap text-soft">fit out of 100</span>
+              <span className="mt-1.5 block text-sm whitespace-nowrap text-soft">{copy.fitOutOf100}</span>
             </p>
           </div>
 
@@ -101,40 +100,41 @@ export function CreatorSheet({
             ))}
           </ul>
 
-          <h3 className="mt-7 text-lg font-bold">How the score adds up</h3>
+          <h3 className="mt-7 text-lg font-bold">{copy.scoreBreakdown}</h3>
           <dl className="mt-3 space-y-2.5">
-            {PARTS.map(([key, label]) => {
+            {PART_KEYS.map((key) => {
               const points = Math.round(match.parts[key] * WEIGHTS[key] * 100);
               const max = Math.round(WEIGHTS[key] * 100);
               return (
-                <div key={key} className="grid grid-cols-[5.5rem_1fr_4.2rem] items-center gap-3 text-sm">
-                  <dt>{label}</dt>
+                <div key={key} className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center gap-3 text-sm">
+                  <dt>{partLabels[key].name}</dt>
                   <dd className="h-2.5 overflow-hidden rounded-full bg-floor" aria-hidden="true">
                     <div className="fill h-full rounded-full bg-ink" style={{ width: `${match.parts[key] * 100}%` }} />
                   </dd>
-                  <dd className="text-right text-soft tabular-nums">
-                    {points} of {max}
-                  </dd>
+                  <dd className="text-right text-soft tabular-nums">{copy.of(points, max)}</dd>
                 </div>
               );
             })}
           </dl>
 
           <dl className="mt-7 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-5">
-            <Fact label="Followers">{formatFollowers(c.followers)}</Fact>
-            <Fact label="React to a post">{c.engagement}%</Fact>
-            <Fact label="Fans aged">
-              {c.audienceAge[0]} to {c.audienceAge[1]}
+            <Fact label={copy.followers}>{formatFollowers(c.followers)}</Fact>
+            <Fact label={copy.reactions}>{c.engagement}%</Fact>
+            <Fact label={copy.fansAged}>{copy.ageRange(c.audienceAge[0], c.audienceAge[1])}</Fact>
+            <Fact label={copy.usualFee}>{euro(c.fee)}</Fact>
+            <Fact label={copy.postsOn}>{list(c.platforms.map((p) => PLATFORM_LABEL[p]), lang)}</Fact>
+            <Fact label={copy.fansInto}>
+              {list(
+                c.audienceInterests.slice(0, 3).map((i) => INTEREST_LABEL[lang][i]),
+                lang,
+              )}
             </Fact>
-            <Fact label="Usual fee">{euro(c.fee)}</Fact>
-            <Fact label="Posts on">{list(c.platforms.map((p) => PLATFORM_LABEL[p]))}</Fact>
-            <Fact label="Fans are into">{list(c.audienceInterests.slice(0, 3))}</Fact>
           </dl>
         </div>
 
         <div className="sticky bottom-0 flex gap-3 border-t border-line bg-wall px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-8 md:py-4">
           <button className={`${picked ? button.quiet : button.primary} flex-1 px-3`} onClick={onPick} disabled={blocked && !picked}>
-            {picked ? "Remove" : blocked ? "5 picked already" : `Pick ${c.name.split(" ")[0]}`}
+            {picked ? copy.remove : blocked ? copy.maxPicked : copy.pickFirst(c.name.split(" ")[0])}
           </button>
         </div>
       </div>

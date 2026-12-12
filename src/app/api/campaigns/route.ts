@@ -1,6 +1,6 @@
 // Business accounts only.
 // GET → { campaigns }                              Every campaign this business sent, newest first, with its offers.
-// POST { brief, campaign, creatorIds } → { id }    Saves the campaign and sends one offer to each creator.
+// POST { brief, campaign, creatorIds, lang } → { id }  Saves the campaign and sends one offer to each creator.
 import { writeOffer } from "@/lib/ai";
 import { requireUser } from "@/lib/server/auth";
 import * as repo from "@/lib/server/repo";
@@ -28,8 +28,9 @@ export async function POST(request: Request) {
     return Response.json({ error: "Send a brief, a campaign and at least one creator." }, { status: 400 });
   }
 
+  const lang = body?.lang === "ro" ? "ro" : "en";
   // Each offer is written for its creator (by the AI when it's on, from templates when it's not).
-  const offers = await Promise.all(creators.map(async (c) => ({ creator: c, offer: (await writeOffer(brief, c)).value })));
+  const offers = await Promise.all(creators.map(async (c) => ({ creator: c, offer: (await writeOffer(brief, c, lang)).value })));
   const saved = await repo.createCampaign(
     { businessId: user.id, brief, campaign, creatorIds: creators.map((c) => c.id), revenue: null },
     offers.map(({ creator, offer }) => ({

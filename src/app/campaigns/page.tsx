@@ -5,13 +5,18 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { Thumb, button, wrap } from "@/components/ui";
+import { shortDate } from "@/lib/format";
+import { t } from "@/lib/i18n";
 import { getJson, useSession } from "@/lib/session";
+import { useStore } from "@/lib/store";
 import type { SentCampaign, SentOffer } from "@/lib/types";
 
 type Row = SentCampaign & { offers: SentOffer[] };
 
 export default function CampaignsPage() {
   const { user, unread } = useSession();
+  const { lang } = useStore();
+  const copy = t(lang).sent;
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState("");
   const isBusiness = user?.role === "business";
@@ -21,14 +26,14 @@ export default function CampaignsPage() {
     if (!isBusiness) return;
     getJson<{ campaigns: Row[] }>("/api/campaigns")
       .then(({ campaigns }) => setRows(campaigns))
-      .catch((e) => setError(e instanceof Error ? e.message : "We couldn't load your campaigns."));
-  }, [isBusiness, unread]);
+      .catch((e) => setError(e instanceof Error ? e.message : copy.loadError));
+  }, [isBusiness, unread, copy.loadError]);
 
   return (
     <Shell current="campaigns">
       <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
-        <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">Sent campaigns</h1>
-        <p className="mt-5 max-w-[58ch] leading-relaxed text-soft">Every offer you sent, and what each creator said.</p>
+        <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">{copy.title}</h1>
+        <p className="mt-5 max-w-[58ch] leading-relaxed text-soft">{copy.intro}</p>
 
         {error && (
           <p role="alert" className="mt-8 font-semibold text-alert">
@@ -39,10 +44,10 @@ export default function CampaignsPage() {
 
         {rows && rows.length === 0 && (
           <div className="mt-10 max-w-[50ch] rounded-xl bg-floor p-6 md:p-8">
-            <p className="display text-4xl">Nothing sent yet</p>
-            <p className="mt-3 leading-relaxed text-soft">Write a brief, pick your cast and send them offers. Their answers show up here.</p>
+            <p className="display text-4xl">{copy.emptyTitle}</p>
+            <p className="mt-3 leading-relaxed text-soft">{copy.emptyBody}</p>
             <Link href="/studio/brief" className={`${button.primary} mt-6`}>
-              Write a brief
+              {copy.writeBrief}
             </Link>
           </div>
         )}
@@ -57,15 +62,15 @@ export default function CampaignsPage() {
                   <Link href={`/campaigns/${c.id}`} className="group grid gap-3 py-5 md:grid-cols-[1fr_auto] md:items-center">
                     <div className="min-w-0">
                       <p className="text-sm text-soft">
-                        {c.brief.brand} · sent {new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                        {copy.sentOn(c.brief.brand, shortDate(c.createdAt, lang))}
                       </p>
                       <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold group-hover:underline">
                         {c.campaign.title}
-                        <span className="text-base font-normal text-soft">for {c.brief.product}</span>
-                        {fresh > 0 && <span className="rounded-full bg-alert px-2.5 py-0.5 text-sm text-white">{fresh} new</span>}
+                        <span className="text-base font-normal text-soft">{copy.forProduct(c.brief.product)}</span>
+                        {fresh > 0 && <span className="rounded-full bg-alert px-2.5 py-0.5 text-sm text-white">{copy.newAnswers(fresh)}</span>}
                       </h2>
                       <p className="mt-1 text-sm">
-                        {count("accepted")} yes · {count("suggested")} want a change · {count("declined")} no · {count("pending")} waiting
+                        {copy.counts(count("accepted"), count("suggested"), count("declined"), count("pending"))}
                       </p>
                     </div>
                     <div className="flex gap-1.5">

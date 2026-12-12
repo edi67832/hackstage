@@ -6,7 +6,16 @@ CREATORMATCH helps brands find the right content creators without hours of searc
 
 ## How it works
 
-Everyone signs in first (`/login`, or `/signup` to make an account). An account is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+Events and artists are open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+
+**Open to everyone**
+
+| Screen | Address | What happens |
+|---|---|---|
+| Events | `/` | Concerts with line-ups, artist ratings and demo tickets. |
+| Artists | `/artists` | The cast with their ratings, reviews and stage setup. |
+
+Tickets, artist verification and pitches to scouts are kept in the browser tab, not in the account. Logging out clears them.
 
 **Dashboards**
 
@@ -24,7 +33,7 @@ How the numbers get in: after accepting, a creator opens the offer and clicks **
 
 | Screen | Address | What happens |
 |---|---|---|
-| Brief | `/` | The brand writes about its launch, then checks and corrects what the app understood. |
+| Brief | `/studio/brief` | The brand writes about its launch, then checks and corrects what the app understood. |
 | Casting | `/casting` | Listed creators are ranked by fit. Switch to "Most followers" to see how different that list looks. |
 | Campaign | `/campaign` | The draft: the picked creators together, with ideas, dates and the budget. **Send offers** sends each creator their offer. |
 | Sent | `/campaigns`, `/campaigns/<id>` | Every sent campaign and each creator's answer. The Sent tab shows a red count when new answers come in. |
@@ -36,6 +45,12 @@ How the numbers get in: after accepting, a creator opens the offer and clicks **
 | Offers | `/inbox` | Every offer sent to this creator. The Offers tab (and the browser tab title) shows a red count for unread offers. |
 | One offer | `/inbox/<id>` | The fee, whether it matches their usual rate, and ideas in their style. They can accept, suggest a change or decline, and change their answer later. |
 | Profile | `/profile` | What businesses match against. New creators fill it in once before they show up in casting. |
+| Get verified | `/verify` | A short form about their sound and following. It's a demo: nothing is checked. It unlocks the Studio. |
+| Studio | `/studio`, `/studio/requests` | Open slots at concerts, with the scout's contact. Creators send a pitch and follow it under Requests. |
+
+**Language**
+
+The EN/RO switch covers the menu, the brief, casting, campaigns and offers. Events, artists, the studio, dashboards, profile and login are still English only. The texts are in `src/lib/i18n.ts`.
 
 The 20 seeded creators are fictional, and so are their numbers.
 
@@ -68,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and click **Fill in an example** for a ready-made brief.
+Open http://localhost:3000 and log in with a test account. As a business, go to **Campaigns** and click **Fill in an example** for a ready-made brief.
 
 To see the phone layout, open http://localhost:3000/preview. It shows any page inside phone frames.
 

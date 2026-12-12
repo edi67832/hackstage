@@ -12,6 +12,7 @@ export async function POST(request: Request) {
   if (text.length < 10) {
     return Response.json({ error: "Write a sentence or two about your launch." }, { status: 400 });
   }
-  const { value, source } = await readBrief(text);
+  const lang = body?.lang === "ro" ? "ro" : "en";
+  const { value, source } = await readBrief(text, lang);
   return Response.json({ brief: value, source });
 }
