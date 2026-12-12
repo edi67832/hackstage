@@ -1,6 +1,5 @@
 // 20 fictional demo creators. Names, handles and numbers are made up.
 // Person 2 owns the content: edit freely, keep the shape (see Creator in lib/types.ts).
-// Add a portrait by dropping /public/creators/<id>.jpg and setting `photo`.
 import type { Creator } from "@/lib/types";
 
 export const CREATORS: Creator[] = [
@@ -59,7 +58,7 @@ export const CREATORS: Creator[] = [
     id: "vlad-munteanu",
     name: "Vlad Munteanu",
     handle: "@vlad.mtn",
-    niche: "Hip-hop artist",
+    niche: "Hip-hop creator",
     city: "Constanța",
     country: "Romania",
     platforms: ["tiktok", "instagram", "youtube"],

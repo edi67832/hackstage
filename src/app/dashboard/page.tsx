@@ -10,14 +10,19 @@ import { useEffect, useState } from "react";
 import { MonthBars } from "@/components/MonthBars";
 import { Shell } from "@/components/Shell";
 import { Thumb, button, textLink, wrap } from "@/components/ui";
+import { getEvent } from "@/data/events";
 import { compact, euro, euroCompact, monthName } from "@/lib/format";
+import type { Lang } from "@/lib/i18n";
+import { translate, usePhrases, type Phrase } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
+import { useStore } from "@/lib/store";
 import type { BusinessStats, CreatorStats, PartnerMonth } from "@/lib/types";
 
 type Stats = BusinessStats | CreatorStats;
 const ALL = "all";
 
 export default function DashboardPage() {
+  const { lang, tr, say } = usePhrases();
   const { user } = useSession();
   const router = useRouter();
   const [stats, setStats] = useState<Stats | null>(null);
@@ -46,18 +51,18 @@ export default function DashboardPage() {
   return (
     <Shell current="dashboard" role="any">
       <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
-        <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">Dashboard</h1>
+        <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">{tr("Dashboard")}</h1>
 
         {error && (
           <p role="alert" className="mt-8 font-semibold text-alert">
-            {error}
+            {say(error)}
           </p>
         )}
         {!stats && !error && <div role="status" className="mt-8 h-96 animate-pulse rounded-xl bg-floor" />}
 
         {stats && (
           <>
-            <div role="group" aria-label="Period" className="mt-6 flex flex-wrap gap-1.5 md:mt-8">
+            <div role="group" aria-label={tr("Period")} className="mt-6 flex flex-wrap gap-1.5 md:mt-8">
               {[...months, ALL].map((m) => (
                 <button
                   key={m}
@@ -65,13 +70,15 @@ export default function DashboardPage() {
                   onClick={() => setPeriod(m)}
                   className="min-h-11 rounded-full border-[1.5px] border-ink/20 px-4 text-sm font-semibold text-soft hover:border-ink hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
                 >
-                  {m === ALL ? "Last 6 months" : monthName(m)}
+                  {m === ALL ? tr("Last 6 months") : monthName(m, false, lang)}
                 </button>
               ))}
             </div>
             <p className="mt-3 text-sm text-soft">
-              Showing {period === ALL ? `${monthName(months[0], true)} to ${monthName(months[months.length - 1], true)}` : monthName(period, true)}.
-              Click a month in any chart to jump to it.
+              {period === ALL
+                ? tr("Showing {from} to {to}.", { from: monthName(months[0], true, lang), to: monthName(months[months.length - 1], true, lang) })
+                : tr("Showing {month}.", { month: monthName(period, true, lang) })}{" "}
+              {tr("Click a month in any chart to jump to it.")}
             </p>
 
             {stats.role === "business" ? (
@@ -89,6 +96,10 @@ export default function DashboardPage() {
 type ViewProps<S> = { stats: S; selected: string[]; single: boolean; onSelect: (m: string) => void };
 
 function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessStats>) {
+  const { lang, tr, say, day } = usePhrases();
+  const { user } = useSession();
+  const store = useStore();
+  const mySponsorships = Object.values(store.sponsorships).filter((s) => s.businessId === user?.id);
   const sum = (k: "spent" | "revenue" | "views") => stats.months.filter((m) => selected.includes(m.month)).reduce((s, m) => s + m[k], 0);
   const prev = previous(stats.months, selected, single);
   const creators = stats.creators
@@ -97,49 +108,68 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
     .sort((a, b) => b.t.money - a.t.money || b.t.offers - a.t.offers);
   const spent = sum("spent");
   const revenue = sum("revenue");
+  const views = sum("views");
+  const cpm = views > 0 && spent > 0 ? spent / (views / 1000) : null;
+  const roiPct = spent > 0 && revenue > 0 ? Math.round(((revenue - spent) / spent) * 100) : null;
 
   return (
     <>
       {stats.missingRevenue.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border-[1.5px] border-ink p-4 md:p-5">
           <p className="leading-snug">
-            <span className="font-bold">How did {stats.missingRevenue[0].product} sell?</span>{" "}
-            {stats.missingRevenue.length > 1 ? `${stats.missingRevenue.length} campaigns have` : "This campaign has"} posts but no revenue yet.
+            <span className="font-bold">{tr("How did {product} sell?", { product: stats.missingRevenue[0].product })}</span>{" "}
+            {stats.missingRevenue.length > 1
+              ? tr("{n} campaigns have posts but no revenue yet.", { n: stats.missingRevenue.length })
+              : tr("This campaign has posts but no revenue yet.")}
           </p>
           <Link href={`/campaigns/${stats.missingRevenue[0].id}#revenue`} className={button.ink}>
-            Add revenue
+            {tr("Add revenue")}
           </Link>
         </div>
       )}
 
-      <section aria-label="Totals" className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
-        <Hero label="Money spent" value={euro(spent)} delta={prev && delta(spent, prev.spent, euro, prev.month)} note={stats.committed > 0 ? `Plus ${euro(stats.committed)} promised right now to creators who haven't posted yet` : "Paid when a creator's post goes live"} />
-        <Tile label="Revenue" value={euroCompact(revenue)} delta={prev && delta(revenue, prev.revenue, euroCompact, prev.month)} note={spent > 0 && revenue > 0 ? `${(revenue / spent).toFixed(1)}× what you spent` : "Entered per campaign"} />
-        <Tile label="Views from paid posts" value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month)} />
-        <Tile label="Creators you worked with" value={String(creators.length)} note="Sent at least one offer" />
+      <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+        <Hero label={tr("Money spent")} value={euro(spent)} delta={prev && delta(spent, prev.spent, euro, prev.month, lang)} note={stats.committed > 0 ? tr("Plus {amount} promised right now to creators who haven't posted yet", { amount: euro(stats.committed) }) : tr("Paid when a creator's post goes live")} />
+        <Tile
+          label={tr("Revenue")}
+          value={euroCompact(revenue)}
+          delta={prev && delta(revenue, prev.revenue, euroCompact, prev.month, lang)}
+          note={
+            spent > 0 && revenue > 0 && roiPct !== null
+              ? `${tr("{x}× what you spent", { x: (revenue / spent).toFixed(1) })} (${roiPct >= 0 ? "+" : ""}${roiPct}% ROI)`
+              : tr("Entered per campaign")
+          }
+        />
+        <Tile
+          label={tr("Views from paid posts")}
+          value={compact(views)}
+          delta={prev && delta(views, prev.views, compact, prev.month, lang)}
+          note={cpm !== null ? `€${cpm.toFixed(2)} CPM / 1K · vs ~€18 avg` : undefined}
+        />
+        <Tile label={tr("Creators you worked with")} value={String(creators.length)} note={tr("Sent at least one offer")} />
       </section>
 
-      <section aria-label="By month" className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MonthBars title="Money spent" data={series(stats.months, "spent")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
-        <MonthBars title="Revenue" data={series(stats.months, "revenue")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
-        <MonthBars title="Views from paid posts" data={series(stats.months, "views")} format={(n) => n.toLocaleString("en-GB")} axis={compact} selected={selected} onSelect={onSelect} />
-        <MonthBars title="Creators you worked with" data={series(stats.months, "creators")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />
+      <section aria-label={tr("By month")} className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MonthBars title={tr("Money spent")} data={series(stats.months, "spent")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
+        <MonthBars title={tr("Revenue")} data={series(stats.months, "revenue")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
+        <MonthBars title={tr("Views from paid posts")} data={series(stats.months, "views")} format={(n) => n.toLocaleString("en-GB")} axis={compact} selected={selected} onSelect={onSelect} />
+        <MonthBars title={tr("Creators you worked with")} data={series(stats.months, "creators")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />
       </section>
 
       <TableView
-        rows={stats.months.map((m) => [monthName(m.month, true), euro(m.spent), euro(m.revenue), m.views.toLocaleString("en-GB"), String(m.creators)])}
-        head={["Month", "Spent", "Revenue", "Views", "Creators"]}
+        rows={stats.months.map((m) => [monthName(m.month, true, lang), euro(m.spent), euro(m.revenue), m.views.toLocaleString("en-GB"), String(m.creators)])}
+        head={[tr("Month"), tr("Spent"), tr("Revenue"), tr("Views"), tr("Creators")]}
       />
 
       <section aria-labelledby="creators" className="mt-12">
         <h2 id="creators" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
-          Creators you worked with
+          {tr("Creators you worked with")}
         </h2>
         {creators.length === 0 ? (
-          <Empty text="No offers in this period." action={<Link href="/" className={textLink}>Write a brief</Link>} />
+          <Empty text={tr("No offers in this period.")} action={<Link href="/studio/brief" className={textLink}>{tr("Write a brief")}</Link>} />
         ) : (
           <PeopleTable
-            head={["Creator", "Offers", "Posts", "Paid", "Views", "Latest"]}
+            head={[tr("Creator"), tr("Offers"), tr("Posts"), tr("Paid"), tr("Views"), tr("Latest")]}
             rows={creators.map((c) => ({
               key: c.id,
               who: (
@@ -147,20 +177,72 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
                   <Thumb id={c.id} className="size-11" />
                   <span>
                     <span className="block font-bold">{c.name}</span>
-                    <span className="block text-sm text-soft">{c.niche}</span>
+                    <span className="block text-sm text-soft">{say(c.niche)}</span>
                   </span>
                 </span>
               ),
-              cells: [String(c.t.offers), String(c.t.posted), euro(c.t.money), c.t.views.toLocaleString("en-GB"), LATEST[c.lastStatus]],
+              cells: [String(c.t.offers), String(c.t.posted), euro(c.t.money), c.t.views.toLocaleString("en-GB"), tr(LATEST[c.lastStatus])],
             }))}
           />
         )}
       </section>
+
+      {mySponsorships.length > 0 && (
+        <section aria-labelledby="sponsorships" className="mt-12">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 id="sponsorships" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
+              {tr("Sponsored opening slots")}
+            </h2>
+          </div>
+          <ul className="mt-5 grid gap-4 md:grid-cols-2">
+            {mySponsorships.map((sp) => {
+              const ev = getEvent(sp.eventId);
+              return (
+                <li key={sp.id} className="rounded-xl border border-line bg-wall p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wide text-soft">
+                        {ev ? `${day(ev.date)} · ${ev.venue}, ${say(ev.city)}` : sp.eventId}
+                      </p>
+                      <p className="mt-1 text-lg font-bold">{ev?.title ?? sp.eventId}</p>
+                      <p className="text-sm text-soft">
+                        {sp.brandName} · {sp.product}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-key px-3 py-1 text-sm font-bold tabular-nums text-ink">
+                      {euro(sp.amountEur)}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-sm text-soft">{say(sp.deliverable)}</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs">
+                    {sp.perkCode ? (
+                      <span>
+                        {tr("Fan perk code:")}{" "}
+                        <strong className="rounded bg-ink px-2 py-0.5 font-mono text-white">{sp.perkCode}</strong>
+                      </span>
+                    ) : (
+                      <span className="text-soft">{tr("Artist fee guaranteed")}</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => store.cancelSponsorship(sp.eventId).catch(() => {})}
+                      className="font-semibold text-soft underline decoration-soft/40 underline-offset-2 hover:text-alert"
+                    >
+                      {tr("Withdraw")}
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
     </>
   );
 }
 
 function CreatorView({ stats, selected, single, onSelect }: ViewProps<CreatorStats>) {
+  const { lang, tr, day } = usePhrases();
   const sum = (k: "earned" | "views" | "offers") => stats.months.filter((m) => selected.includes(m.month)).reduce((s, m) => s + m[k], 0);
   const prev = previous(stats.months, selected, single);
   const partners = stats.partners
@@ -175,16 +257,17 @@ function CreatorView({ stats, selected, single, onSelect }: ViewProps<CreatorSta
       {stats.toPost.length > 0 && (
         <section aria-labelledby="to-post" className="mt-8 rounded-xl border-[1.5px] border-ink p-4 md:p-5">
           <h2 id="to-post" className="font-bold">
-            Posted already? Add the link to get it counted
+            {tr("Posted already? Add the link to get it counted")}
           </h2>
           <ul className="mt-3 divide-y divide-line">
             {stats.toPost.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
                 <span>
-                  <span className="font-semibold">{o.brand}</span> · {o.product} · {euro(o.fee)} · post by {o.postBy}
+                  <span className="font-semibold">{o.brand}</span> · {o.product} · {euro(o.fee)} ·{" "}
+                  {tr("post by {date}", { date: day(o.postBy) })}
                 </span>
                 <Link href={`/inbox/${o.id}#post`} className={button.ink}>
-                  Mark as posted
+                  {tr("Mark as posted")}
                 </Link>
               </li>
             ))}
@@ -192,34 +275,34 @@ function CreatorView({ stats, selected, single, onSelect }: ViewProps<CreatorSta
         </section>
       )}
 
-      <section aria-label="Totals" className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
-        <Hero label="Money earned" value={euro(earned)} delta={prev && delta(earned, prev.earned, euro, prev.month)} note="Counted when your post goes live" />
-        <Tile label="Views from paid posts" value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month)} />
-        <Tile label="Offers" value={String(sum("offers"))} delta={prev && delta(sum("offers"), prev.offers, String, prev.month)} note={stats.pending > 0 ? `${stats.pending} waiting for your answer` : undefined} />
-        <Tile label="Businesses you partnered with" value={String(partnered)} note="You posted for them" />
+      <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+        <Hero label={tr("Money earned")} value={euro(earned)} delta={prev && delta(earned, prev.earned, euro, prev.month, lang)} note={tr("Counted when your post goes live")} />
+        <Tile label={tr("Views from paid posts")} value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month, lang)} />
+        <Tile label={tr("Offers")} value={String(sum("offers"))} delta={prev && delta(sum("offers"), prev.offers, String, prev.month, lang)} note={stats.pending > 0 ? tr("{n} waiting for your answer", { n: stats.pending }) : undefined} />
+        <Tile label={tr("Businesses you partnered with")} value={String(partnered)} note={tr("You posted for them")} />
       </section>
 
-      <section aria-label="By month" className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MonthBars title="Money earned" data={series(stats.months, "earned")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
-        <MonthBars title="Views from paid posts" data={series(stats.months, "views")} format={(n) => n.toLocaleString("en-GB")} axis={compact} selected={selected} onSelect={onSelect} />
-        <MonthBars title="Offers" data={series(stats.months, "offers")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />
-        <MonthBars title="Businesses you partnered with" data={series(stats.months, "partners")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />
+      <section aria-label={tr("By month")} className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <MonthBars title={tr("Money earned")} data={series(stats.months, "earned")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
+        <MonthBars title={tr("Views from paid posts")} data={series(stats.months, "views")} format={(n) => n.toLocaleString("en-GB")} axis={compact} selected={selected} onSelect={onSelect} />
+        <MonthBars title={tr("Offers")} data={series(stats.months, "offers")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />
+        <MonthBars title={tr("Businesses you partnered with")} data={series(stats.months, "partners")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />
       </section>
 
       <TableView
-        rows={stats.months.map((m) => [monthName(m.month, true), euro(m.earned), m.views.toLocaleString("en-GB"), String(m.offers), String(m.partners)])}
-        head={["Month", "Earned", "Views", "Offers", "Partners"]}
+        rows={stats.months.map((m) => [monthName(m.month, true, lang), euro(m.earned), m.views.toLocaleString("en-GB"), String(m.offers), String(m.partners)])}
+        head={[tr("Month"), tr("Earned"), tr("Views"), tr("Offers"), tr("Partners")]}
       />
 
       <section aria-labelledby="partners" className="mt-12">
         <h2 id="partners" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
-          Businesses
+          {tr("Businesses")}
         </h2>
         {partners.length === 0 ? (
-          <Empty text="No offers in this period." action={<Link href="/profile" className={textLink}>Check your profile</Link>} />
+          <Empty text={tr("No offers in this period.")} action={<Link href="/profile" className={textLink}>{tr("Check your profile")}</Link>} />
         ) : (
           <PeopleTable
-            head={["Business", "Offers", "Posts", "Earned", "Views"]}
+            head={[tr("Business"), tr("Offers"), tr("Posts"), tr("Earned"), tr("Views")]}
             rows={partners.map((p) => ({
               key: p.businessId,
               who: <span className="font-bold">{p.brands.join(", ")}</span>,
@@ -234,7 +317,7 @@ function CreatorView({ stats, selected, single, onSelect }: ViewProps<CreatorSta
 
 // ---------- pieces ----------
 
-const LATEST: Record<string, string> = {
+const LATEST: Record<string, Phrase> = {
   posted: "Posted",
   accepted: "Said yes",
   suggested: "Wants a change",
@@ -262,10 +345,10 @@ function previous<M extends { month: string }>(months: M[], selected: string[], 
   return i > 0 ? months[i - 1] : null;
 }
 
-function delta(now: number, before: number, fmt: (n: number) => string, month: string) {
+function delta(now: number, before: number, fmt: (n: number) => string, month: string, lang: Lang) {
   const d = now - before;
-  if (d === 0) return `Same as ${monthName(month)}`;
-  return `${d > 0 ? "↑" : "↓"} ${fmt(Math.abs(d))} vs ${monthName(month)}`;
+  if (d === 0) return translate(lang, "Same as {month}", { month: monthName(month, false, lang) });
+  return `${d > 0 ? "↑" : "↓"} ${fmt(Math.abs(d))} ${translate(lang, "vs {month}", { month: monthName(month, false, lang) })}`;
 }
 
 function Hero({ label, value, delta, note }: { label: string; value: string; delta?: string | null; note?: string }) {
@@ -291,9 +374,10 @@ function Tile({ label, value, delta, note }: { label: string; value: string; del
 }
 
 function TableView({ head, rows }: { head: string[]; rows: string[][] }) {
+  const { tr } = usePhrases();
   return (
     <details className="mt-4">
-      <summary className={`${textLink} inline-flex min-h-11 items-center text-sm`}>Show the numbers as a table</summary>
+      <summary className={`${textLink} inline-flex min-h-11 items-center text-sm`}>{tr("Show the numbers as a table")}</summary>
       <div className="mt-2 overflow-x-auto">
         <table className="w-full min-w-[480px] text-sm tabular-nums">
           <thead>

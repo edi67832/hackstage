@@ -1,21 +1,23 @@
 @import "tailwindcss";
 
 /*
-  CREATORMATCH design tokens. The look is a photo studio on casting day:
-  white walls, people on coloured backdrop paper, and chroma-key green
-  for anything you can act on. Change a colour here and every screen follows.
-  Backdrop paper colours live in src/data/looks.ts, next to the portraits.
+  CREATORMATCH design system — Editorial Palette (Glacier Blue + Deep Alpine Navy + Brushed Champagne Gold):
+  - Base 1 (Canvas): Crisp Glacier White (#f4f8fc), Soft Ice Mist (#e6eff8), Glacier Sky Hero (#6fb5ea)
+  - Base 2 (Structure/Type): Deep Alpine Navy (#0b1f3a) & Cool Slate Navy (#3e5673)
+  - Focal Accent: Brushed Champagne Gold (#e6b84c) with Deep Navy ink (#0b1f3a, 8.6:1 AAA contrast)
 */
 :root {
-  --wall: #ffffff; /* page */
-  --floor: #f1eff3; /* quiet surfaces */
-  --line: #ddd6dd;
-  --ink: #35102a; /* text */
-  --soft: #74566b; /* supporting text */
-  --key: #2fd070; /* actions and picks, nothing else */
-  --key-deep: #0c7a3b; /* green text on white */
-  --blush: #f7c1cf; /* the studio's main backdrop */
-  --alert: #b3173f;
+  --wall: #f4f8fc;
+  --floor: #e6eff8;
+  --line: #cddced;
+  --ink: #0b1f3a;
+  --soft: #3e5673;
+  --key: #e6b84c;
+  --key-deep: #0b1f3a;
+  --blush: #6fb5ea;
+  --alert: #dc2626;
+  --font-casting: "Segoe UI Variable Display", "SF Pro Display", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-text: "Segoe UI Variable Text", "SF Pro Text", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
 @theme inline {
@@ -30,10 +32,9 @@
   --color-alert: var(--alert);
   --font-sans: var(--font-text);
   --font-display: var(--font-casting);
-  /* Large sizes are always display type here, so they sit tight. */
-  --text-4xl--line-height: 0.85;
-  --text-5xl--line-height: 0.85;
-  --text-6xl--line-height: 0.85;
+  --text-4xl--line-height: 1.02;
+  --text-5xl--line-height: 0.98;
+  --text-6xl--line-height: 0.95;
 }
 
 html {
@@ -45,8 +46,9 @@ html {
 body {
   background: var(--wall);
   color: var(--ink);
-  font-family: var(--font-text), system-ui, sans-serif;
+  font-family: var(--font-text), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -56,44 +58,51 @@ summary {
 }
 
 :focus-visible {
-  outline: 3px solid var(--ink);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Guarantee crisp Deep Navy ink on every Champagne Gold accent surface (8.6:1 AAA contrast). */
+.bg-key,
+.bg-key.text-ink {
+  color: var(--ink);
+}
+
+/* Glacier Blue alpine editorial hero surface with subtle vertical architectural gridlines. */
+.bg-blush {
+  background-color: var(--blush);
+  background-image:
+    repeating-linear-gradient(90deg, rgb(11 31 58 / 0.045) 0 1px, transparent 1px 120px),
+    radial-gradient(ellipse 65% 55% at 14% 8%, rgb(255 248 228 / 0.18), transparent 62%),
+    linear-gradient(180deg, #8bc7f5 0%, #6fb5ea 100%);
 }
 
 @layer components {
-  /* Display type: tight, heavy, sits low on its line. */
+  /* Bold condensed-feel editorial display headings */
   .display {
     font-family: var(--font-casting), system-ui, sans-serif;
-    font-weight: 800;
-    letter-spacing: -0.035em;
-    line-height: 0.8;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    line-height: 0.94;
     text-wrap: balance;
   }
 
-  /* The roll the backdrop paper hangs from. */
+  /* Crisp 4px alpine brand bar: Deep Navy anchored with Brushed Champagne Gold */
   .roll {
-    height: 18px;
-    background: color-mix(in srgb, var(--paper) 82%, var(--ink));
-    border-radius: 0 0 3px 3px;
-    position: relative;
-  }
-  .roll::after {
-    content: "";
-    position: absolute;
-    inset: 4px 0 auto;
     height: 4px;
-    background: color-mix(in srgb, var(--paper) 70%, white);
+    background: linear-gradient(90deg, #0b1f3a 0%, #0b1f3a 68%, #e6b84c 68%, #e6b84c 100%);
+    position: relative;
   }
 }
 
-/* The one orchestrated moment: the cast steps up onto the set. */
+/* Entrance animations */
 @keyframes step-up {
   from {
     transform: translateY(101%);
   }
 }
 .step-up {
-  animation: step-up 720ms cubic-bezier(0.2, 0.9, 0.25, 1.04) both;
+  animation: step-up 680ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
 }
 
 @keyframes fill {
@@ -103,7 +112,7 @@ summary {
 }
 .fill {
   transform-origin: left;
-  animation: fill 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: fill 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 /* Card detail: side panel on desktop, bottom sheet on phones. */
@@ -120,14 +129,16 @@ dialog.sheet {
   width: 100%;
   max-height: 92dvh;
   border-radius: 20px 20px 0 0;
+  box-shadow: 0 -12px 40px rgb(15 17 21 / 0.14);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 dialog.sheet[open] {
-  animation: sheet-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: sheet-up 300ms cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 dialog.sheet::backdrop {
-  background: rgb(53 16 42 / 0.5);
+  background: rgb(15 17 21 / 0.55);
+  backdrop-filter: blur(4px);
 }
 @keyframes sheet-up {
   from {
@@ -137,10 +148,12 @@ dialog.sheet::backdrop {
 @media (min-width: 768px) {
   dialog.sheet {
     inset: 0 0 0 auto;
-    width: 480px;
+    width: 490px;
     height: 100dvh;
     max-height: 100dvh;
     border-radius: 0;
+    border-left: 1px solid var(--line);
+    box-shadow: -16px 0 48px rgb(15 17 21 / 0.12);
   }
   dialog.sheet[open] {
     animation-name: sheet-in;
@@ -155,9 +168,8 @@ body:has(dialog.sheet[open]) {
   overflow: hidden;
 }
 
-/* Cards glide to their new place when the sort changes. */
 ::view-transition-group(*) {
-  animation-duration: 480ms;
+  animation-duration: 420ms;
   animation-timing-function: cubic-bezier(0.3, 0.8, 0.2, 1);
 }
 
@@ -172,4 +184,17 @@ body:has(dialog.sheet[open]) {
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* The character editor's backdrop rolls down over the old one. */
+@keyframes roll-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.roll-down {
+  animation: roll-down 620ms cubic-bezier(0.5, 0, 0.2, 1) both;
 }

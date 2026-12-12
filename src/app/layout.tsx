@@ -1,18 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Darker_Grotesque, Hanken_Grotesk } from "next/font/google";
+import { LooksProvider } from "@/lib/looks";
 import { SessionProvider } from "@/lib/session";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
-
-const casting = Darker_Grotesque({
-  variable: "--font-casting",
-  subsets: ["latin", "latin-ext"],
-});
-
-const text = Hanken_Grotesk({
-  variable: "--font-text",
-  subsets: ["latin", "latin-ext"],
-});
 
 export const metadata: Metadata = {
   title: "CREATORMATCH",
@@ -20,17 +10,19 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#fafaf9",
   // Lets the phone layout reach the screen edges; bars add safe-area padding themselves.
   viewportFit: "cover",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${casting.variable} ${text.variable} h-full`}>
+    <html lang="en" className="h-full">
       <body className="min-h-full">
         <SessionProvider>
-          <StoreProvider>{children}</StoreProvider>
+          <LooksProvider>
+            <StoreProvider>{children}</StoreProvider>
+          </LooksProvider>
         </SessionProvider>
       </body>
     </html>

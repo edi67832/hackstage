@@ -4,7 +4,7 @@
 // notifications every few seconds while someone is signed in.
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Role, SessionUser } from "./types";
+import type { DevView, Role, SessionUser } from "./types";
 
 const POLL_MS = 8000;
 
@@ -14,6 +14,7 @@ type Session = {
   unread: number;
   refresh: () => Promise<void>;
   setUser: (user: SessionUser | null) => void;
+  switchDevMode: (mode: DevView) => Promise<SessionUser | null>;
 };
 
 const Ctx = createContext<Session | null>(null);
@@ -56,7 +57,24 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     document.title = unread > 0 ? `(${unread}) ${base}` : base;
   }, [unread]);
 
-  const value = useMemo(() => ({ user, unread, refresh, setUser }), [user, unread, refresh]);
+  const switchDevMode = useCallback(async (mode: DevView) => {
+    const res = await fetch("/api/auth/dev-mode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json.user) {
+      setUser(json.user);
+      return json.user as SessionUser;
+    }
+    return null;
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, unread, refresh, setUser, switchDevMode }),
+    [user, unread, refresh, switchDevMode],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -66,22 +84,31 @@ export function useSession(): Session {
   return s;
 }
 
-export const homeFor = (user: SessionUser) => (user.role === "creator" && !user.listed ? "/profile" : "/dashboard");
+/** Where an account starts after logging in. Every kind of account starts on its dashboard. */
+export const HOME = "/dashboard";
+
+/** Who a page is for: one kind of account, any account, or everyone ("public", no login needed). */
+export type Access = Role | "any" | "public";
 
 /**
  * Keeps a page to one kind of account ("any" lets both in). Sends signed-out visitors to the login page
  * and the other kind of account to its own home. Returns the user once it's allowed.
  */
-export function useRequireRole(role: Role | "any"): SessionUser | null {
+export function useRequireRole(role: Access): SessionUser | null {
   const { user } = useSession();
   const router = useRouter();
   const pathname = usePathname();
   useEffect(() => {
-    if (user === undefined) return;
+    if (user === undefined || role === "public") return;
     if (user === null) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
-    else if (role !== "any" && user.role !== role) router.replace(homeFor(user));
+    else if (role !== "any" && user.role !== role && !(user.isDeveloper && user.devView === "developer")) {
+      router.replace(HOME);
+    }
   }, [user, role, router, pathname]);
-  return user && (role === "any" || user.role === role) ? user : null;
+  const allowed =
+    Boolean(user) &&
+    (role === "any" || role === "public" || user?.role === role || Boolean(user?.isDeveloper && user?.devView === "developer"));
+  return allowed ? user! : null;
 }
 
 export async function getJson<T>(url: string): Promise<T> {

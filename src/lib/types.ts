@@ -25,8 +25,6 @@ export type Creator = {
   /** Their usual fee in EUR for one TikTok or Reel plus two stories. */
   fee: number;
   bio: string;
-  /** Optional portrait in /public/creators. Falls back to initials. */
-  photo?: string;
 };
 
 export type Brief = {
@@ -96,6 +94,7 @@ export type Campaign = {
 // ---------- Accounts ----------
 
 export type Role = "creator" | "business";
+export type DevView = "developer" | "creator" | "business";
 
 /** The signed-in user, as the browser sees it. Never carries the password hash. */
 export type SessionUser = {
@@ -106,6 +105,9 @@ export type SessionUser = {
   creatorId?: string;
   /** Creator accounts only: false until the profile form is filled in. */
   listed?: boolean;
+  /** Developer account only: enables mode switching. */
+  isDeveloper?: boolean;
+  devView?: DevView;
 };
 
 export type OfferStatus = "pending" | "accepted" | "declined" | "suggested";
@@ -189,4 +191,222 @@ export type CreatorStats = {
   /** Accepted but not posted yet. */
   toPost: { id: string; brand: string; product: string; fee: number; postBy: string }[];
   pending: number;
+};
+
+// ---------- Events, artists and the studio ----------
+
+export type ArtistReview = {
+  id: string;
+  author: string;
+  role: string;
+  rating: number;
+  text: string;
+  date: string;
+};
+
+export type ArtistMeta = {
+  verified: boolean;
+  /** e.g. "Guitar & vocals", "DJ & live synth", "4-piece indie band" */
+  specialization: string;
+  /** e.g. "Solo", "Duo", "4-piece crew" */
+  setup: string;
+  rating: number;
+  reviewCount: number;
+  spotifyListeners?: number;
+  /** Local proof / traction, e.g. "Regular at Expirat & University campus nights" */
+  localBuzz: string;
+  /** Named scout representing this artist's team, if they headline shows */
+  scoutName?: string;
+  scoutEmail?: string;
+  scoutPhone?: string;
+  reviews: ArtistReview[];
+};
+
+export type VerifiedArtistProfile = {
+  id: string;
+  name: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotifyUrl: string;
+  spotifyListeners: number;
+  localBuzz: string;
+  demoTitle: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  fee: number;
+  bio: string;
+  verifiedAt: string;
+};
+
+export type ScoutSlot = {
+  /** Whether this venue's opening slot is brand-sponsored or fan-voted (never both). */
+  slotMode: "sponsored" | "voting";
+  scoutName: string;
+  scoutTeam: string;
+  scoutEmail: string;
+  scoutPhone: string;
+  roleTitle: string;
+  feeEur: number;
+  setLength: string;
+  requirements: string[];
+  vibe: Vibe[];
+  targetInterests: Interest[];
+  interviewQuestion: string;
+};
+
+export type EventItem = {
+  id: string;
+  title: string;
+  subtitle: string;
+  date: string;
+  time: string;
+  doorsOpen: string;
+  venue: string;
+  city: string;
+  genre: string;
+  priceEur: number;
+  ticketsLeft: number;
+  headlinerId: string;
+  openingActIds: string[];
+  backdrop: string;
+  description: string;
+  scoutSlot?: ScoutSlot;
+};
+
+export type CartItem = {
+  eventId: string;
+  quantity: number;
+  priceEur: number;
+};
+
+export type TicketOrder = {
+  id: string;
+  eventId: string;
+  quantity: number;
+  totalEur: number;
+  purchasedAt: string;
+};
+
+export type ScoutApplicationStatus = "requested" | "accepted" | "declined" | "suggested";
+
+export type ScoutApplication = {
+  eventId: string;
+  /** First convincing pitch sent to the scout alongside your public verified profile */
+  pitch: string;
+  /** Public artist stats attached automatically (never private credentials) */
+  attachedProfile: {
+    name: string;
+    handle: string;
+    specialization: string;
+    setup: string;
+    city: string;
+    spotifyListeners: number;
+    localBuzz: string;
+    demoTitle: string;
+  };
+  fitScore: number;
+  scoutVerdict: string;
+  scoutNotes: string[];
+  offerFee: number;
+  status: ScoutApplicationStatus;
+  counterNote?: string;
+  submittedAt: string;
+};
+
+/** A brand sponsoring an emerging creator's opening act slot at a live concert. */
+export type SlotSponsorship = {
+  id: string;
+  eventId: string;
+  businessId: string;
+  brandName: string;
+  product: string;
+  amountEur: number;
+  deliverable: string;
+  perkCode: string;
+  createdAt: string;
+};
+
+/** An emerging creator competing for a concert's opening act slot (fan votes advise the organizer/scout). */
+export type OpenerNominee = {
+  id: string;
+  eventId: string;
+  name: string;
+  handle: string;
+  specialization: string;
+  city: string;
+  votes: number;
+  fromStudio?: boolean;
+};
+
+export type PrivateInvite = {
+  creatorId: string;
+  message: string;
+  sentAt: string;
+};
+
+export type AnnouncementResponse = {
+  artistId: string;
+  artistName: string;
+  artistHandle: string;
+  message: string;
+  proposedFee: number;
+  sentAt: string;
+};
+
+export type PublicAnnouncement = {
+  id: string;
+  brief: Brief;
+  description: string;
+  postedBy: string;
+  postedAt: string;
+  privateInvites: PrivateInvite[];
+  artistResponses: AnnouncementResponse[];
+};
+
+export type VerificationRequestStatus = "pending" | "approved" | "rejected";
+
+export type BotCheckItem = {
+  label: string;
+  passed: boolean;
+  detail: string;
+};
+
+export type LinkTreeItem = {
+  label: string;
+  url: string;
+  platform: string;
+};
+
+export type BotReport = {
+  status: "green" | "flag";
+  score: number;
+  summary: string;
+  checks: BotCheckItem[];
+  linkTree: LinkTreeItem[];
+};
+
+/** Creator verification request shown in the Developer Review Queue (never carries passwordHash). */
+export type VerificationRequest = {
+  id: string;
+  username: string;
+  email: string;
+  artistName: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotifyUrl: string;
+  spotifyListeners: number;
+  fee: number;
+  localBuzz: string;
+  demoTitle: string;
+  bio: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  botReport: BotReport;
+  status: VerificationRequestStatus;
+  createdAt: string;
+  reviewedAt: string | null;
 };

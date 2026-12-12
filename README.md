@@ -1,12 +1,27 @@
+# https://creatormatch-pi.vercel.app/
+
 # CREATORMATCH
 
 **Stop choosing creators by followers. Start choosing them by fit.**
 
 CREATORMATCH helps brands find the right content creators without hours of searching through social media. A brand describes its launch in plain words, and the app matches it with creators by audience, content, style and budget, then turns the picks into a campaign. Creators get offers that suit them, and a real say in the answer.
 
+## Promo Video
+
+https://github.com/user-attachments/assets/b56530fa-de36-46c4-9818-fd9f08d2aaa1
+
 ## How it works
 
-Everyone signs in first (`/login`, or `/signup` to make an account). An account is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+Events and artists are open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+
+**Open to everyone**
+
+| Screen | Address | What happens |
+|---|---|---|
+| Events | `/` | Concerts with line-ups, artist ratings and demo tickets. |
+| Artists | `/artists` | The cast with their ratings, reviews and stage setup. |
+
+Tickets, artist verification, pitches to scouts, briefs, accounts, campaigns, offers and posts are all stored in Supabase.
 
 **Dashboards**
 
@@ -24,7 +39,7 @@ How the numbers get in: after accepting, a creator opens the offer and clicks **
 
 | Screen | Address | What happens |
 |---|---|---|
-| Brief | `/` | The brand writes about its launch, then checks and corrects what the app understood. |
+| Brief | `/studio/brief` | The brand writes about its launch, then checks and corrects what the app understood. |
 | Casting | `/casting` | Listed creators are ranked by fit. Switch to "Most followers" to see how different that list looks. |
 | Campaign | `/campaign` | The draft: the picked creators together, with ideas, dates and the budget. **Send offers** sends each creator their offer. |
 | Sent | `/campaigns`, `/campaigns/<id>` | Every sent campaign and each creator's answer. The Sent tab shows a red count when new answers come in. |
@@ -36,6 +51,12 @@ How the numbers get in: after accepting, a creator opens the offer and clicks **
 | Offers | `/inbox` | Every offer sent to this creator. The Offers tab (and the browser tab title) shows a red count for unread offers. |
 | One offer | `/inbox/<id>` | The fee, whether it matches their usual rate, and ideas in their style. They can accept, suggest a change or decline, and change their answer later. |
 | Profile | `/profile` | What businesses match against. New creators fill it in once before they show up in casting. |
+| Get verified | `/verify` | A short form about their sound and following. It's a demo: nothing is checked. It unlocks the Studio. |
+| Studio | `/studio`, `/studio/requests` | Open slots at concerts, with the scout's contact. Creators send a pitch and follow it under Requests. |
+
+**Language**
+
+The EN/RO switch covers the menu, the brief, casting, campaigns and offers. Events, artists, the studio, dashboards, profile and login are still English only. The texts are in `src/lib/i18n.ts`.
 
 The 20 seeded creators are fictional, and so are their numbers.
 
@@ -55,7 +76,13 @@ To test both sides at once, use a normal window for the business and a private w
 
 ### Where the data lives
 
-Accounts, sessions, sent campaigns and offers are stored in `data/db.json` (git-ignored). That's for local testing only: Vercel can't write to its disk. Everything that touches storage is in `src/lib/server/repo.ts`, so moving to Supabase or Vercel Postgres means rewriting the functions in that one file. Passwords are hashed with scrypt, and sessions are random tokens in an httpOnly cookie.
+All accounts, sessions, creator profiles, briefs, sent campaigns, offers, posts, revenue, event tickets, artist verifications and scout interview pitches are stored in **Supabase (PostgreSQL)**.
+
+1. Copy `.env.example` to `.env.local` (git-ignored) and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+2. Run [`supabase/schema.sql`](supabase/schema.sql) once in your Supabase SQL Editor to create the tables.
+3. On first request, `src/lib/server/repo.ts` automatically seeds the 20 demo creators, 3 demo businesses, and 6 months of demo history if the database is empty.
+
+Everything that touches storage is in `src/lib/server/repo.ts`, using the server-only admin client in `src/lib/server/supabase.ts`. Passwords are hashed with scrypt, and sessions are random tokens in an httpOnly cookie.
 
 ## Run it
 
@@ -68,13 +95,13 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and click **Fill in an example** for a ready-made brief.
+Open http://localhost:3000 and log in with a test account. As a business, go to **Campaigns** and click **Fill in an example** for a ready-made brief.
 
 To see the phone layout, open http://localhost:3000/preview. It shows any page inside phone frames.
 
 ### Turn on the AI (optional)
 
-Without a key, the app uses built-in texts, so a demo never depends on wifi. For AI writing, copy the example file and add an Anthropic API key to it:
+Without a key, the app uses built-in texts, so a demo never depends on wifi. For AI writing, copy the example file and add an `OPENAI_API_KEY` (uses `gpt-4o-mini`) or `ANTHROPIC_API_KEY` to it:
 
 ```bash
 cp .env.example .env.local

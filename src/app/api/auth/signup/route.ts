@@ -1,9 +1,12 @@
 // POST { username, password, role } → { user }  Creates an account and signs it in.
 import { getUser, startSession } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/password";
+import { rateLimit } from "@/lib/server/rate-limit";
 import * as repo from "@/lib/server/repo";
 
 export async function POST(request: Request) {
+  const limited = rateLimit(request, "signup", 10, 15 * 60 * 1000);
+  if (limited) return limited;
   const body = await request.json().catch(() => null);
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";

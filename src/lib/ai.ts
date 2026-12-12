@@ -1,22 +1,28 @@
-// All Claude calls live here. Server-only: the key never reaches the browser.
+// All AI calls live here (OpenAI or Anthropic). Server-only: keys never reach the browser.
 // Every function has a fallback, so the app works with no key or no wifi.
+import dns from "node:dns";
 import Anthropic from "@anthropic-ai/sdk";
+
+// Avoid Node IPv6 Happy Eyeballs timeouts on networks with broken IPv6 routes.
+dns.setDefaultResultOrder("ipv4first");
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { Brief, Campaign, Creator, Match, Offer } from "./types";
+import type { Lang } from "./i18n";
 import { INTERESTS, PLATFORMS, VIBES } from "./vocab";
 import { parseBriefLocally } from "./parse-local";
 import { dateFrom, fallbackCampaign, fallbackOffer, launchStart, offerFee } from "./templates";
 
-const MODEL = "claude-opus-5-5";
+const ANTHROPIC_MODEL = "claude-opus-5-5";
+const OPENAI_MODEL = process.env.OPENAI_MODEL || "gpt-4o-mini";
 const TIMEOUT_MS = 12000;
 
-export const aiEnabled = () => Boolean(process.env.ANTHROPIC_API_KEY);
+export const aiEnabled = () => Boolean(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY);
 
-let client: Anthropic | null = null;
-function getClient() {
-  client ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
-  return client;
+let anthropicClient: Anthropic | null = null;
+function getAnthropicClient() {
+  anthropicClient ??= new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 });
+  return anthropicClient;
 }
 
 /** Runs the AI call; on any error, refusal or timeout, returns the fallback. */
@@ -36,9 +42,65 @@ async function withFallback<T>(label: string, run: () => Promise<T | null>, fall
   return { value: fallback(), source: "fallback" as const };
 }
 
-async function ask<S extends z.ZodType>(system: string, user: string, schema: S): Promise<z.infer<S> | null> {
-  const response = await getClient().messages.parse({
-    model: MODEL,
+async function askOpenAI<S extends z.ZodType>(
+  system: string,
+  user: string,
+  schema: S,
+  jsonShape: string,
+): Promise<z.infer<S> | null> {
+  const apiKey = process.env.OPENAI_API_KEY;
+  if (!apiKey) return null;
+
+  const res = await fetch("https://api.openai.com/v1/chat/completions", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${apiKey}`,
+    },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    body: JSON.stringify({
+      model: OPENAI_MODEL,
+      temperature: 0.4,
+      max_tokens: 2000,
+      response_format: { type: "json_object" },
+      messages: [
+        {
+          role: "system",
+          content: `${system}\nReturn ONLY valid JSON matching this exact shape (no markdown, no extra keys):\n${jsonShape}`,
+        },
+        { role: "user", content: user },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    console.warn(`[ai] OpenAI HTTP ${res.status}`);
+    return null;
+  }
+
+  const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+  const raw = data.choices?.[0]?.message?.content;
+  if (!raw) return null;
+
+  const parsed = schema.safeParse(JSON.parse(raw));
+  if (!parsed.success) {
+    console.warn("[ai] OpenAI schema validation failed:", parsed.error.issues[0]?.message);
+    return null;
+  }
+  return parsed.data;
+}
+
+async function ask<S extends z.ZodType>(
+  system: string,
+  user: string,
+  schema: S,
+  jsonShape: string,
+): Promise<z.infer<S> | null> {
+  if (process.env.OPENAI_API_KEY) {
+    return askOpenAI(system, user, schema, jsonShape);
+  }
+  const response = await getAnthropicClient().messages.parse({
+    model: ANTHROPIC_MODEL,
     max_tokens: 4000,
     output_config: { effort: "low", format: zodOutputFormat(schema) },
     system,
@@ -48,8 +110,10 @@ async function ask<S extends z.ZodType>(system: string, user: string, schema: S)
   return response.parsed_output ?? null;
 }
 
-const VOICE =
-  "You write for CREATORMATCH, an app that matches brands with creators. Write in plain, warm English for artists and musicians, not marketers. Short sentences. No jargon, no hype words, no emoji.";
+function voice(lang: Lang) {
+  const language = lang === "ro" ? "plain, warm Romanian (with proper diacritics)" : "plain, warm English";
+  return `You write for CREATORMATCH, an app that matches brands with creators. Write in ${language} for artists and musicians, not marketers. Short sentences. No jargon, no hype words, no emoji.`;
+}
 
 // ---------- 1. Read the brief ----------
 
@@ -67,14 +131,29 @@ const BriefSchema = z.object({
   creatorsWanted: z.number(),
 });
 
-export function readBrief(text: string) {
+const BRIEF_JSON_SHAPE = `{
+  "brand": string,
+  "product": string,
+  "summary": string,
+  "budget": number,
+  "ageMin": number,
+  "ageMax": number,
+  "country": string | null,
+  "platforms": (${PLATFORMS.map((p) => JSON.stringify(p)).join(" | ")})[],
+  "interests": (${INTERESTS.map((i) => JSON.stringify(i)).join(" | ")})[],
+  "vibe": (${VIBES.map((v) => JSON.stringify(v)).join(" | ")})[],
+  "creatorsWanted": number
+}`;
+
+export function readBrief(text: string, lang: Lang = "en") {
   return withFallback(
     "readBrief",
     async () => {
       const out = await ask(
-        `${VOICE}\nTurn a brand's description of its campaign into structured fields. Only use the allowed interest and vibe words; pick the closest ones. Budget is in euros (if missing, use 5000). If no age range is given, use 18 to 30. country is the country name in English, or null. creatorsWanted defaults to 3. summary is one sentence starting with the brand name, saying who they want to reach.`,
+        `${voice(lang)}\nTurn a brand's description of its campaign into structured fields. Only use the allowed interest and vibe words; pick the closest ones. Budget is in euros (if missing, use 5000). If no age range is given, use 18 to 30. country is the country name in English, or null. creatorsWanted defaults to 3. summary is one sentence starting with the brand name, saying who they want to reach.`,
         text,
         BriefSchema,
+        BRIEF_JSON_SHAPE,
       );
       if (!out) return null;
       const { ageMin, ageMax, ...rest } = out;
@@ -92,7 +171,9 @@ const ReasonsSchema = z.object({
   ),
 });
 
-export function polishReasons(brief: Brief, matches: Match[]) {
+const REASONS_JSON_SHAPE = `{ "creators": [{ "id": string, "headline": string, "reasons": [string, string, string] }] }`;
+
+export function polishReasons(brief: Brief, matches: Match[], lang: Lang = "en") {
   return withFallback(
     "polishReasons",
     async () => {
@@ -109,9 +190,10 @@ export function polishReasons(brief: Brief, matches: Match[]) {
         draftReasons: m.reasons,
       }));
       const out = await ask(
-        `${VOICE}\nRewrite each creator's headline (max 6 words) and exactly 3 reasons (max 12 words each) so they sound human and specific. Use only facts given; never invent numbers, names or audiences. If the fit is below 55, explain plainly why they are not right for this brand. Keep every id.`,
+        `${voice(lang)}\nRewrite each creator's headline (max 6 words) and exactly 3 reasons (max 12 words each) so they sound human and specific. Use only facts given; never invent numbers, names or audiences. If the fit is below 55, explain plainly why they are not right for this brand. Keep every id.`,
         JSON.stringify({ brief: { product: brief.product, interests: brief.interests, vibe: brief.vibe }, creators: facts }),
         ReasonsSchema,
+        REASONS_JSON_SHAPE,
       );
       if (!out) return null;
       const byId = new Map(out.creators.map((c) => [c.id, c]));
@@ -127,16 +209,18 @@ export function polishReasons(brief: Brief, matches: Match[]) {
 // ---------- 3. Write the offer for one creator ----------
 
 const OfferSchema = z.object({ pitch: z.string(), ideas: z.array(z.string()) });
+const OFFER_JSON_SHAPE = `{ "pitch": string, "ideas": [string, string, string] }`;
 
-export function writeOffer(brief: Brief, creator: Creator) {
+export function writeOffer(brief: Brief, creator: Creator, lang: Lang = "en") {
   const base = fallbackOffer(brief, creator);
   return withFallback<Offer>(
     "writeOffer",
     async () => {
       const out = await ask(
-        `${VOICE}\nWrite a brand's message to one creator, in a tone that fits the creator's own style. pitch: 2 to 3 sentences, addressed by first name, saying why their fans fit and that the creator keeps creative control. ideas: exactly 3 content ideas, max 14 words each, that this creator would actually make. Do not mention money.`,
+        `${voice(lang)}\nWrite a brand's message to one creator, in a tone that fits the creator's own style. pitch: 2 to 3 sentences, addressed by first name, saying why their fans fit and that the creator keeps creative control. ideas: exactly 3 content ideas, max 14 words each, that this creator would actually make. Do not mention money.`,
         JSON.stringify({ brief, creator }),
         OfferSchema,
+        OFFER_JSON_SHAPE,
       );
       if (!out) return null;
       return { ...base, pitch: out.pitch, ideas: out.ideas.slice(0, 3) };
@@ -153,15 +237,18 @@ const CampaignSchema = z.object({
   pieces: z.array(z.object({ creatorId: z.string(), idea: z.string() })),
 });
 
-export function buildCampaign(brief: Brief, creators: Creator[]) {
+const CAMPAIGN_JSON_SHAPE = `{ "title": string, "concept": string, "pieces": [{ "creatorId": string, "idea": string }] }`;
+
+export function buildCampaign(brief: Brief, creators: Creator[], lang: Lang = "en") {
   const base = fallbackCampaign(brief, creators);
   return withFallback<Campaign>(
     "buildCampaign",
     async () => {
       const out = await ask(
-        `${VOICE}\nPlan one campaign that ties these creators together. title: 2 to 4 words, memorable. concept: 2 sentences about the shared idea. pieces: one per creator id, each idea max 14 words and in that creator's style.`,
+        `${voice(lang)}\nPlan one campaign that ties these creators together. title: 2 to 4 words, memorable. concept: 2 sentences about the shared idea. pieces: one per creator id, each idea max 14 words and in that creator's style.`,
         JSON.stringify({ brief, creators }),
         CampaignSchema,
+        CAMPAIGN_JSON_SHAPE,
       );
       if (!out) return null;
       const start = launchStart();

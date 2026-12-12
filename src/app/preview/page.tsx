@@ -22,7 +22,8 @@ export default function PreviewPage() {
         className="mb-6 flex flex-wrap items-center gap-3"
         onSubmit={(e) => {
           e.preventDefault();
-          setPath(draft.startsWith("/") ? draft : `/${draft}`);
+          const next = draft.startsWith("/") ? draft : `/${draft}`;
+          setPath(next.startsWith("//") ? "/" : next);
         }}
       >
         <h1 className="mr-4 text-lg font-semibold">Mobile preview</h1>

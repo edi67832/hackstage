@@ -7,16 +7,20 @@ import { useEffect, useRef, useState } from "react";
 import { CampaignBoard } from "@/components/CampaignBoard";
 import { Shell } from "@/components/Shell";
 import { button } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { useSession } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
 import type { Campaign } from "@/lib/types";
 
 export default function CampaignPage() {
+  const { say } = usePhrases();
   const store = useStore();
   const router = useRouter();
   const { user } = useSession();
-  const { brief, picked, campaign, matches } = store;
+  const { brief, picked, campaign, campaignLang, matches, lang } = store;
+  const copy = t(lang).campaign;
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [sending, setSending] = useState(false);
@@ -24,28 +28,33 @@ export default function CampaignPage() {
   const isBusiness = user?.role === "business";
   const leaving = useRef(false);
 
-  // The draft is done once its offers are sent: clear it as this page unmounts.
+  // The draft is done once its offers are sent: clear it as this page is hidden or removed,
+  // and free the button for the next campaign.
   useEffect(() => () => {
-    if (leaving.current) store.reset();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run on unmount only
+    if (!leaving.current) return;
+    leaving.current = false;
+    setSending(false);
+    store.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run on leaving only
   }, []);
 
   useEffect(() => {
     if (!store.ready || !isBusiness) return;
     if (!brief || picked.length === 0) {
-      router.replace(brief ? "/casting" : "/");
+      router.replace(brief ? "/casting" : "/studio/brief");
       return;
     }
-    if (campaign) return;
+    // A plan the AI wrote in the other language is written again.
+    if (campaign && (!campaignLang || campaignLang === lang)) return;
     let cancelled = false;
-    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked })
-      .then(({ campaign }) => !cancelled && store.update({ campaign }))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "We couldn't build the campaign."));
+    post<{ campaign: Campaign; source: "ai" | "fallback" }>("/api/campaign", { brief, creatorIds: picked, lang })
+      .then(({ campaign, source }) => !cancelled && store.update({ campaign, campaignLang: source === "ai" ? lang : null }))
+      .catch((e) => !cancelled && !campaign && setError(e instanceof Error ? e.message : copy.loadError));
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- build once per set of picks
-  }, [store.ready, isBusiness, brief, picked, campaign, attempt]);
+  }, [store.ready, isBusiness, brief, picked, campaign, campaignLang, lang, attempt]);
 
   if (!brief || picked.length === 0) return <Shell current="campaign">{null}</Shell>;
 
@@ -58,12 +67,12 @@ export default function CampaignPage() {
     setSending(true);
     setSendError("");
     try {
-      const { id } = await post<{ id: string }>("/api/campaigns", { brief, campaign, creatorIds: picked });
+      const { id } = await post<{ id: string }>("/api/campaigns", { brief, campaign, creatorIds: picked, lang });
       // Leave first: clearing the draft while still here would bounce this page back to the brief.
       leaving.current = true;
       router.push(`/campaigns/${id}?sent=1`);
     } catch (e) {
-      setSendError(e instanceof Error ? e.message : "We couldn't send the offers.");
+      setSendError(e instanceof Error ? e.message : copy.sendError);
       setSending(false);
     }
   }
@@ -77,26 +86,26 @@ export default function CampaignPage() {
           creators={cast}
           fees={fees}
           changeCast
-          actions={(copy, copied) => (
+          actions={(copyPlan, copied) => (
             <>
               <button className={`${button.primary} max-md:w-full`} onClick={send} disabled={sending}>
-                {sending ? "Sending offers…" : `Send offers to ${cast.length} ${cast.length === 1 ? "creator" : "creators"}`}
+                {sending ? copy.sending : copy.sendOffers(cast.length)}
               </button>
-              <button className={`${button.quiet} max-md:w-full`} onClick={copy} aria-live="polite">
-                {copied || "Copy the plan"}
+              <button className={`${button.quiet} max-md:w-full`} onClick={copyPlan} aria-live="polite">
+                {copied || copy.copyPlan}
               </button>
               <button
                 className={`${button.quiet} max-md:w-full`}
                 onClick={() => {
                   store.reset();
-                  router.push("/");
+                  router.push("/studio/brief");
                 }}
               >
-                Start a new brief
+                {copy.startNewBrief}
               </button>
               {sendError && (
                 <p role="alert" className="w-full font-semibold text-alert">
-                  {sendError}
+                  {say(sendError)}
                 </p>
               )}
             </>
@@ -107,7 +116,7 @@ export default function CampaignPage() {
           <div className="mx-auto w-full max-w-[1360px] px-5 py-16 md:px-10">
             {error ? (
               <div role="alert">
-                <p className="text-lg font-bold">{error}</p>
+                <p className="text-lg font-bold">{say(error)}</p>
                 <button
                   className={`${button.ink} mt-4`}
                   onClick={() => {
@@ -115,12 +124,12 @@ export default function CampaignPage() {
                     setAttempt((a) => a + 1);
                   }}
                 >
-                  Try again
+                  {copy.tryAgain}
                 </button>
               </div>
             ) : (
               <p role="status" className="display text-[clamp(3.4rem,6vw,5.5rem)]">
-                Writing your campaign…
+                {copy.writing}
               </p>
             )}
           </div>
