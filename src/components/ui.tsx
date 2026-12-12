@@ -15,9 +15,9 @@ export const textLink = "font-semibold underline decoration-ink/30 decoration-2 
 
 export const wrap = "mx-auto w-full max-w-[1360px] px-5 md:px-10";
 
-export function Wordmark() {
+export function Wordmark({ href = "/" }: { href?: string }) {
   return (
-    <Link href="/" className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">
+    <Link href={href} className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">
       creatormatch
     </Link>
   );

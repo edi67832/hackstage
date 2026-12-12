@@ -1,21 +1,16 @@
 "use client";
 
-// One shared state for the demo flow, kept in sessionStorage so a refresh
-// mid-pitch doesn't lose anything. No login, no database.
+// The business's draft in progress (brief, casting, picks, plan), kept in sessionStorage so a
+// refresh mid-pitch doesn't lose anything. Sent campaigns and offers live on the server.
+// The draft is cleared on log in and log out, so two accounts in one tab never share it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Brief, Campaign, MatchResult, Offer } from "./types";
-
-export type Answer = "accepted" | "declined" | "suggested";
+import type { Brief, Campaign, MatchResult } from "./types";
 
 type State = {
   briefText: string;
   brief: Brief | null;
   matches: MatchResult | null;
   picked: string[];
-  offers: Record<string, Offer>;
-  answers: Record<string, Answer>;
-  /** What a creator wrote when they suggested a change. */
-  notes: Record<string, string>;
   campaign: Campaign | null;
 };
 
@@ -24,9 +19,6 @@ const EMPTY: State = {
   brief: null,
   matches: null,
   picked: [],
-  offers: {},
-  answers: {},
-  notes: {},
   campaign: null,
 };
 
@@ -34,13 +26,10 @@ const EMPTY: State = {
 export const CLEAR_RESULTS = {
   matches: null,
   picked: [],
-  offers: {},
-  answers: {},
-  notes: {},
   campaign: null,
 } satisfies Partial<State>;
 
-const KEY = "creatormatch:v2";
+const KEY = "creatormatch:v3";
 
 type Store = State & {
   ready: boolean;

@@ -1,6 +1,8 @@
 // Shared shapes for the whole app. Frontend and API both import from here.
 import type { Interest, Platform, Vibe } from "./vocab";
 
+export type { Platform };
+
 export type Creator = {
   id: string;
   name: string;
@@ -89,4 +91,102 @@ export type Campaign = {
   concept: string;
   pieces: CampaignPiece[];
   spent: number;
+};
+
+// ---------- Accounts ----------
+
+export type Role = "creator" | "business";
+
+/** The signed-in user, as the browser sees it. Never carries the password hash. */
+export type SessionUser = {
+  id: string;
+  username: string;
+  role: Role;
+  /** Creator accounts only: the creator profile this account owns. */
+  creatorId?: string;
+  /** Creator accounts only: false until the profile form is filled in. */
+  listed?: boolean;
+};
+
+export type OfferStatus = "pending" | "accepted" | "declined" | "suggested";
+
+/** An offer a business sent to one creator, with the creator's answer. */
+export type SentOffer = {
+  id: string;
+  campaignId: string;
+  businessId: string;
+  creatorId: string;
+  brand: string;
+  product: string;
+  offer: Offer;
+  status: OfferStatus;
+  /** What the creator wrote when they suggested a change. */
+  note: string;
+  createdAt: string;
+  answeredAt: string | null;
+  seenByCreator: boolean;
+  seenByBusiness: boolean;
+  /** Filled in by the creator once the content is live. The fee counts as paid from then on. */
+  post: Post | null;
+  /** Fictional history seeded for the dashboards. */
+  demo?: boolean;
+};
+
+export type Post = {
+  platform: Platform;
+  url: string;
+  views: number;
+  postedAt: string;
+  viewsUpdatedAt: string;
+};
+
+/** A campaign a business sent out. */
+export type SentCampaign = {
+  id: string;
+  businessId: string;
+  brief: Brief;
+  campaign: Campaign;
+  creatorIds: string[];
+  createdAt: string;
+  /** What the business says this campaign brought in, in EUR. Counted in the month the campaign was sent. */
+  revenue: number | null;
+  demo?: boolean;
+};
+
+// ---------- Dashboards ----------
+
+/** "2026-12" */
+export type MonthKey = string;
+
+export type BusinessMonth = { month: MonthKey; spent: number; revenue: number; views: number; creators: number };
+export type CreatorMonth = { month: MonthKey; earned: number; views: number; offers: number; partners: number };
+
+/** One partner's numbers in one month: offers by the month sent, money and views by the month posted. */
+export type PartnerMonth = { offers: number; posted: number; money: number; views: number };
+
+export type BusinessStats = {
+  role: "business";
+  months: BusinessMonth[];
+  /** Everyone this business sent an offer to, with what happened each month. */
+  creators: {
+    id: string;
+    name: string;
+    niche: string;
+    lastStatus: OfferStatus | "posted";
+    byMonth: Record<MonthKey, PartnerMonth>;
+  }[];
+  /** Accepted but not posted yet: money promised, not paid. */
+  committed: number;
+  /** Campaigns with posts but no revenue entered yet. */
+  missingRevenue: { id: string; title: string; product: string }[];
+};
+
+export type CreatorStats = {
+  role: "creator";
+  months: CreatorMonth[];
+  /** Every business that sent this creator an offer. A partner is one the creator posted for. */
+  partners: { businessId: string; brands: string[]; byMonth: Record<MonthKey, PartnerMonth> }[];
+  /** Accepted but not posted yet. */
+  toPost: { id: string; brand: string; product: string; fee: number; postBy: string }[];
+  pending: number;
 };
