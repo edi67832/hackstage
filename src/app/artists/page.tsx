@@ -3,7 +3,7 @@
 // Client-facing Artists directory: shows all verified artists with their
 // specialization (guitar, solo, 4-piece crew, etc.), star ratings, and reviews.
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArtistProfileSheet } from "@/components/ArtistProfileSheet";
 import { Figure, paperOf } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
@@ -12,15 +12,32 @@ import { getArtistMeta } from "@/data/artists-meta";
 import { CREATORS } from "@/data/creators";
 import { formatFollowers } from "@/lib/format";
 import { useStore } from "@/lib/store";
-import type { Creator } from "@/lib/types";
+import type { Creator, VerifiedArtistProfile } from "@/lib/types";
 
 export default function ArtistsPage() {
   const { verifiedProfile } = useStore();
+  const [creators, setCreators] = useState<Creator[]>(CREATORS);
+  const [verifiedArtists, setVerifiedArtists] = useState<VerifiedArtistProfile[]>([]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Creator | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/artists", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (Array.isArray(data.creators) && data.creators.length) setCreators(data.creators);
+        if (Array.isArray(data.verifiedArtists)) setVerifiedArtists(data.verifiedArtists);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const q = query.trim().toLowerCase();
-  const list = CREATORS.filter((c) => {
+  const list = creators.filter((c) => {
     if (!q) return true;
     const meta = getArtistMeta(c);
     return (
@@ -70,6 +87,30 @@ export default function ArtistsPage() {
             <Link href="/studio" className={`${button.ink} mt-4 shrink-0 md:mt-0`}>
               Open Artist Studio
             </Link>
+          </div>
+        )}
+
+        {/* Other community-verified artists saved in Supabase */}
+        {verifiedArtists.filter((a) => !verifiedProfile || a.id !== verifiedProfile.id).length > 0 && (
+          <div className="mt-8">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-soft">Recently verified artists</h2>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {verifiedArtists
+                .filter((a) => !verifiedProfile || a.id !== verifiedProfile.id)
+                .map((a) => (
+                  <div key={`${a.id}-${a.handle}`} className="rounded-2xl border border-line bg-wall p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <VerifiedBadge label="Verified" />
+                      <span className="text-xs font-semibold text-soft">{a.city}</span>
+                    </div>
+                    <h3 className="mt-2 text-lg font-bold">{a.name}</h3>
+                    <p className="text-xs font-semibold text-soft">
+                      {a.specialization} · {a.setup}
+                    </p>
+                    <p className="mt-2 line-clamp-2 text-xs text-soft">{a.localBuzz}</p>
+                  </div>
+                ))}
+            </div>
           </div>
         )}
 

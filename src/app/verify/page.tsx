@@ -40,6 +40,7 @@ export default function VerifyPage() {
   const [vibe, setVibe] = useState<Vibe[]>(["authentic", "energetic"]);
   const [interests, setInterests] = useState<Interest[]>(["music", "pop", "festivals"]);
   const [checking, setChecking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const isDevOverride = name.trim().toLowerCase() === "regelestn";
 
   function fillExample() {
@@ -68,51 +69,53 @@ export default function VerifyPage() {
     );
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (isDevOverride) {
-      store.completeVerification({
-        id: "dev-regelestn",
-        name: "Regele STN",
-        handle: "@regelestn",
-        specialization: specialization.trim() || "Developer · Full Artist & Scout Access",
-        setup: setup || "Solo",
-        city: city.trim() || "Bucharest",
-        spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/regelestn",
-        spotifyListeners: Number(spotifyListeners) || 125000,
-        localBuzz: localBuzz.trim() || "CreatorMatch Developer Account — instant Studio override",
-        demoTitle: demoTitle.trim() || "Dev Session (Live)",
-        vibe,
-        interests,
-        fee: Math.max(100, Number(fee) || 500),
-        bio: bio.trim() || "Developer account with full access to events and scout interviews.",
-        verifiedAt: "Developer Override",
-      });
-      router.push("/studio");
-      return;
-    }
     setChecking(true);
-    setTimeout(() => {
-      store.completeVerification({
-        id: "user-verified-artist",
-        name: name.trim(),
-        handle: handle.trim().startsWith("@") ? handle.trim() : `@${handle.trim() || "artist"}`,
-        specialization: specialization.trim(),
-        setup,
-        city: city.trim() || "Bucharest",
-        spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/verified",
-        spotifyListeners: Math.max(100, Number(spotifyListeners) || 1500),
-        localBuzz: localBuzz.trim(),
-        demoTitle: demoTitle.trim() || "Live Demo Session",
-        vibe,
-        interests,
-        fee: Math.max(100, Number(fee) || 400),
-        bio: bio.trim() || `${specialization.trim()} (${setup}) based in ${city}.`,
-        verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-      });
-      setChecking(false);
+    setError(null);
+    try {
+      if (isDevOverride) {
+        await store.completeVerification({
+          id: "dev-regelestn",
+          name: "Regele STN",
+          handle: "@regelestn",
+          specialization: specialization.trim() || "Developer · Full Artist & Scout Access",
+          setup: setup || "Solo",
+          city: city.trim() || "Bucharest",
+          spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/regelestn",
+          spotifyListeners: Number(spotifyListeners) || 125000,
+          localBuzz: localBuzz.trim() || "CreatorMatch Developer Account — instant Studio override",
+          demoTitle: demoTitle.trim() || "Dev Session (Live)",
+          vibe,
+          interests,
+          fee: Math.max(100, Number(fee) || 500),
+          bio: bio.trim() || "Developer account with full access to events and scout interviews.",
+          verifiedAt: "Developer Override",
+        });
+      } else {
+        await store.completeVerification({
+          id: "user-verified-artist",
+          name: name.trim(),
+          handle: handle.trim().startsWith("@") ? handle.trim() : `@${handle.trim() || "artist"}`,
+          specialization: specialization.trim(),
+          setup,
+          city: city.trim() || "Bucharest",
+          spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/verified",
+          spotifyListeners: Math.max(100, Number(spotifyListeners) || 1500),
+          localBuzz: localBuzz.trim(),
+          demoTitle: demoTitle.trim() || "Live Demo Session",
+          vibe,
+          interests,
+          fee: Math.max(100, Number(fee) || 400),
+          bio: bio.trim() || `${specialization.trim()} (${setup}) based in ${city}.`,
+          verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+        });
+      }
       router.push("/studio");
-    }, 550);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save verification.");
+      setChecking(false);
+    }
   }
 
   return (
@@ -312,6 +315,7 @@ export default function VerifyPage() {
             </div>
 
             <div className="pt-2">
+              {error && <p className="mb-3 text-sm font-semibold text-alert">{error}</p>}
               <button type="submit" disabled={checking} className={`${button.primary} w-full`}>
                 {checking
                   ? "Verifying Spotify & local proof…"

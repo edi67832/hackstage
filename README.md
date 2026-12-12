@@ -15,7 +15,7 @@ Events and artists are open to everyone. The rest needs an account (`/login`, or
 | Events | `/` | Concerts with line-ups, artist ratings and demo tickets. |
 | Artists | `/artists` | The cast with their ratings, reviews and stage setup. |
 
-Tickets, artist verification and pitches to scouts are kept in the browser tab, not in the account. Logging out clears them.
+Tickets, artist verification, pitches to scouts, briefs, accounts, campaigns, offers and posts are all stored in Supabase.
 
 **Dashboards**
 
@@ -70,7 +70,13 @@ To test both sides at once, use a normal window for the business and a private w
 
 ### Where the data lives
 
-Accounts, sessions, sent campaigns and offers are stored in `data/db.json` (git-ignored). That's for local testing only: Vercel can't write to its disk. Everything that touches storage is in `src/lib/server/repo.ts`, so moving to Supabase or Vercel Postgres means rewriting the functions in that one file. Passwords are hashed with scrypt, and sessions are random tokens in an httpOnly cookie.
+All accounts, sessions, creator profiles, briefs, sent campaigns, offers, posts, revenue, event tickets, artist verifications and scout interview pitches are stored in **Supabase (PostgreSQL)**.
+
+1. Copy `.env.example` to `.env.local` (git-ignored) and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
+2. Run [`supabase/schema.sql`](supabase/schema.sql) once in your Supabase SQL Editor to create the tables.
+3. On first request, `src/lib/server/repo.ts` automatically seeds the 20 demo creators, 3 demo businesses, and 6 months of demo history if the database is empty.
+
+Everything that touches storage is in `src/lib/server/repo.ts`, using the server-only admin client in `src/lib/server/supabase.ts`. Passwords are hashed with scrypt, and sessions are random tokens in an httpOnly cookie.
 
 ## Run it
 

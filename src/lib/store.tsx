@@ -1,13 +1,14 @@
 "use client";
 
-// Kept in sessionStorage so a refresh mid-pitch doesn't lose anything:
-// - the business's draft in progress (brief, casting, picks, plan),
-// - the stage side: tickets, the artist verification and pitches to scouts.
-// Accounts, sent campaigns and offers live on the server (see lib/session.tsx).
-// The language is remembered on the device (localStorage), whoever is signed in.
-// Logging in or out clears what belongs to an account, so two accounts in one tab never share it.
+// Shared client state synchronized with Supabase via Next.js API routes:
+// - Tickets, artist verification, scout applications, and confirmed opening acts
+//   are loaded from and saved to Supabase.
+// - The business draft in progress (brief, casting, picks, plan) is also kept in
+//   sessionStorage so a refresh mid-pitch doesn't lose unsent work.
+// - The language is remembered on the device (localStorage), whoever is signed in.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { DEFAULT_LANG, type Lang } from "./i18n";
+import { useSession } from "./session";
 import type {
   Brief,
   Campaign,
@@ -19,12 +20,14 @@ import type {
 } from "./types";
 
 type State = {
-  /** Set by /verify. Only creator accounts can verify, and it unlocks the Artist Studio. */
+  /** Set by /verify. Stored in Supabase for creator accounts, unlocking the Artist Studio. */
   verifiedProfile: VerifiedArtistProfile | null;
   tickets: TicketOrder[];
+  /** Live total tickets sold per eventId across all users (from Supabase). */
+  eventTicketCounts: Record<string, number>;
   /** Keyed by eventId */
   scoutApplications: Record<string, ScoutApplication>;
-  /** Keyed by eventId -> list of extra accepted opening act names/ids */
+  /** Keyed by eventId -> list of extra accepted opening act names/ids (from Supabase) */
   acceptedOpeningActs: Record<string, { id: string; name: string; specialization: string }[]>;
   // The business draft: Brief -> Casting -> Campaign.
   briefText: string;
@@ -37,6 +40,7 @@ type State = {
 const EMPTY: State = {
   verifiedProfile: null,
   tickets: [],
+  eventTicketCounts: {},
   scoutApplications: {},
   acceptedOpeningActs: {},
   briefText: "",
@@ -65,24 +69,37 @@ type Store = State & {
   reset: () => void;
   /** Clears everything tied to an account. Tickets bought before logging in can stay. */
   clearAccount: (options?: { keepTickets?: boolean }) => void;
-  buyTickets: (eventId: string, quantity: number, priceEur: number) => TicketOrder;
-  completeVerification: (profile: VerifiedArtistProfile) => void;
-  saveScoutApplication: (app: ScoutApplication) => void;
-  respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => void;
+  buyTickets: (eventId: string, quantity: number, priceEur: number) => Promise<TicketOrder>;
+  completeVerification: (profile: VerifiedArtistProfile) => Promise<VerifiedArtistProfile>;
+  saveScoutApplication: (app: ScoutApplication) => Promise<ScoutApplication>;
+  respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useSession();
   const [state, setState] = useState<State>(EMPTY);
   const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
   const [ready, setReady] = useState(false);
 
+  // Restore draft brief & guest tickets from sessionStorage + language from localStorage
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem(KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved state once on load
-      if (saved) setState({ ...EMPTY, ...JSON.parse(saved) });
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved draft once on load
+        setState((s) => ({
+          ...s,
+          briefText: typeof parsed.briefText === "string" ? parsed.briefText : "",
+          brief: parsed.brief ?? null,
+          matches: parsed.matches ?? null,
+          picked: Array.isArray(parsed.picked) ? parsed.picked : [],
+          campaign: parsed.campaign ?? null,
+          tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
+        }));
+      }
       const savedLang = localStorage.getItem(LANG_KEY);
       if (savedLang === "en" || savedLang === "ro") setLangState(savedLang);
     } catch {
@@ -91,14 +108,77 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setReady(true);
   }, []);
 
+  // Hydrate live DB state whenever the signed-in user changes
+  useEffect(() => {
+    if (user === undefined) return;
+    let active = true;
+
+    async function hydrate() {
+      try {
+        const ticketRes = await fetch("/api/tickets", { cache: "no-store" });
+        if (ticketRes.ok && active) {
+          const data = await ticketRes.json();
+          setState((s) => ({
+            ...s,
+            eventTicketCounts: data.counts ?? {},
+            acceptedOpeningActs: data.acceptedOpeningActs ?? {},
+            tickets: user ? (data.tickets ?? []) : s.tickets,
+          }));
+        }
+      } catch {
+        // Ignore transient network errors on initial load
+      }
+
+      if (!user) {
+        if (active) setState((s) => ({ ...s, verifiedProfile: null, scoutApplications: {} }));
+        return;
+      }
+
+      if (user.role === "creator") {
+        try {
+          const [vRes, rRes] = await Promise.all([
+            fetch("/api/verify", { cache: "no-store" }),
+            fetch("/api/studio/requests", { cache: "no-store" }),
+          ]);
+          const verifiedProfile = vRes.ok ? (await vRes.json()).profile ?? null : null;
+          const requestsList: ScoutApplication[] = rRes.ok ? (await rRes.json()).requests ?? [] : [];
+          const scoutApplications: Record<string, ScoutApplication> = {};
+          for (const req of requestsList) scoutApplications[req.eventId] = req;
+          if (active) {
+            setState((s) => ({ ...s, verifiedProfile, scoutApplications }));
+          }
+        } catch {
+          // Ignore transient network errors
+        }
+      } else if (active) {
+        setState((s) => ({ ...s, verifiedProfile: null, scoutApplications: {} }));
+      }
+    }
+
+    hydrate();
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   useEffect(() => {
     if (!ready) return;
     try {
-      sessionStorage.setItem(KEY, JSON.stringify(state));
+      sessionStorage.setItem(
+        KEY,
+        JSON.stringify({
+          briefText: state.briefText,
+          brief: state.brief,
+          matches: state.matches,
+          picked: state.picked,
+          campaign: state.campaign,
+          tickets: state.tickets,
+        }),
+      );
     } catch {
-      // Storage full or blocked: the demo still works in memory.
+      // Storage full or blocked: still works in memory.
     }
-  }, [state, ready]);
+  }, [state.briefText, state.brief, state.matches, state.picked, state.campaign, state.tickets, ready]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -116,65 +196,81 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const clearAccount = useCallback(
     ({ keepTickets = false }: { keepTickets?: boolean } = {}) =>
-      setState((s) => ({ ...EMPTY, tickets: keepTickets ? s.tickets : [] })),
+      setState((s) => ({
+        ...EMPTY,
+        eventTicketCounts: s.eventTicketCounts,
+        acceptedOpeningActs: s.acceptedOpeningActs,
+        tickets: keepTickets ? s.tickets : [],
+      })),
     [],
   );
 
-  const buyTickets = useCallback((eventId: string, quantity: number, priceEur: number) => {
-    const order: TicketOrder = {
-      id: `TKT-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
-      eventId,
-      quantity,
-      totalEur: quantity * priceEur,
-      purchasedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
-    };
-    setState((s) => ({ ...s, tickets: [order, ...s.tickets] }));
-    return order;
-  }, []);
-
-  const completeVerification = useCallback((profile: VerifiedArtistProfile) => {
-    setState((s) => ({ ...s, verifiedProfile: profile }));
-  }, []);
-
-  const saveScoutApplication = useCallback((app: ScoutApplication) => {
+  const buyTickets = useCallback(async (eventId: string, quantity: number, _priceEur: number) => {
+    void _priceEur;
+    const { ticket } = await post<{ ticket: TicketOrder }>("/api/tickets", { eventId, quantity });
     setState((s) => ({
       ...s,
-      scoutApplications: { ...s.scoutApplications, [app.eventId]: app },
+      tickets: [ticket, ...s.tickets],
+      eventTicketCounts: {
+        ...s.eventTicketCounts,
+        [eventId]: (s.eventTicketCounts[eventId] ?? 0) + ticket.quantity,
+      },
     }));
+    return ticket;
   }, []);
 
-  const respondToScoutOffer = useCallback((eventId: string, status: ScoutApplicationStatus, counterNote?: string) => {
-    setState((s) => {
-      const existing = s.scoutApplications[eventId];
-      if (!existing) return s;
-      const updatedApp: ScoutApplication = {
-        ...existing,
-        status,
-        counterNote: status === "suggested" ? counterNote?.trim() : undefined,
-      };
-      const nextActs = { ...s.acceptedOpeningActs };
-      if (status === "accepted" && s.verifiedProfile) {
-        const current = nextActs[eventId] ?? [];
-        if (!current.some((a) => a.id === s.verifiedProfile!.id)) {
-          nextActs[eventId] = [
-            ...current,
-            {
-              id: s.verifiedProfile.id,
-              name: s.verifiedProfile.name,
-              specialization: s.verifiedProfile.specialization,
-            },
-          ];
-        }
-      } else if (s.verifiedProfile && nextActs[eventId]) {
-        nextActs[eventId] = nextActs[eventId].filter((a) => a.id !== s.verifiedProfile!.id);
-      }
-      return {
-        ...s,
-        scoutApplications: { ...s.scoutApplications, [eventId]: updatedApp },
-        acceptedOpeningActs: nextActs,
-      };
-    });
+  const completeVerification = useCallback(async (profile: VerifiedArtistProfile) => {
+    const { profile: saved } = await post<{ profile: VerifiedArtistProfile }>("/api/verify", profile);
+    setState((s) => ({ ...s, verifiedProfile: saved }));
+    return saved;
   }, []);
+
+  const saveScoutApplication = useCallback(async (app: ScoutApplication) => {
+    const { request: saved } = await post<{ request: ScoutApplication }>("/api/studio/requests", app);
+    setState((s) => ({
+      ...s,
+      scoutApplications: { ...s.scoutApplications, [saved.eventId]: saved },
+    }));
+    return saved;
+  }, []);
+
+  const respondToScoutOffer = useCallback(
+    async (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => {
+      const res = await fetch("/api/studio/requests", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ eventId, status, counterNote }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error ?? "Could not update request.");
+      const updatedApp = json.request as ScoutApplication;
+
+      setState((s) => {
+        const nextActs = { ...s.acceptedOpeningActs };
+        if (status === "accepted" && s.verifiedProfile) {
+          const current = nextActs[eventId] ?? [];
+          if (!current.some((a) => a.name === s.verifiedProfile!.name)) {
+            nextActs[eventId] = [
+              ...current,
+              {
+                id: s.verifiedProfile.id,
+                name: s.verifiedProfile.name,
+                specialization: s.verifiedProfile.specialization,
+              },
+            ];
+          }
+        } else if (s.verifiedProfile && nextActs[eventId]) {
+          nextActs[eventId] = nextActs[eventId].filter((a) => a.name !== s.verifiedProfile!.name);
+        }
+        return {
+          ...s,
+          scoutApplications: { ...s.scoutApplications, [eventId]: updatedApp },
+          acceptedOpeningActs: nextActs,
+        };
+      });
+    },
+    [],
+  );
 
   const value = useMemo(
     () => ({

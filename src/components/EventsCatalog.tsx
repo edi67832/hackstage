@@ -80,9 +80,7 @@ export function EventsCatalog() {
           const headlinerMeta = headliner ? getArtistMeta(headliner) : null;
           const baseOpeners = ev.openingActIds.flatMap((id) => getCreator(id) ?? []);
           const acceptedOpeners = store.acceptedOpeningActs[ev.id] ?? [];
-          const boughtCount = store.tickets
-            .filter((t) => t.eventId === ev.id)
-            .reduce((sum, t) => sum + t.quantity, 0);
+          const boughtCount = store.eventTicketCounts[ev.id] ?? 0;
 
           return (
             <article key={ev.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-wall">
@@ -241,8 +239,8 @@ export function EventsCatalog() {
         <TicketSheet
           event={ticketEvent}
           onClose={() => setTicketEvent(null)}
-          onConfirm={(qty) => {
-            store.buyTickets(ticketEvent.id, qty, ticketEvent.priceEur);
+          onConfirm={async (qty) => {
+            await store.buyTickets(ticketEvent.id, qty, ticketEvent.priceEur);
           }}
         />
       )}
@@ -268,10 +266,12 @@ function TicketSheet({
 }: {
   event: EventItem;
   onClose: () => void;
-  onConfirm: (qty: number) => void;
+  onConfirm: (qty: number) => Promise<void>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [qty, setQty] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
@@ -359,15 +359,25 @@ function TicketSheet({
             </div>
 
             <div className="mt-auto pt-8">
+              {error && <p className="mb-3 text-sm font-semibold text-alert">{error}</p>}
               <button
                 type="button"
-                onClick={() => {
-                  onConfirm(qty);
-                  setDone(true);
+                disabled={saving}
+                onClick={async () => {
+                  setSaving(true);
+                  setError(null);
+                  try {
+                    await onConfirm(qty);
+                    setDone(true);
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : "Could not save ticket.");
+                  } finally {
+                    setSaving(false);
+                  }
                 }}
                 className={`${button.primary} w-full`}
               >
-                Confirm {qty} ticket{qty === 1 ? "" : "s"} · {euro(qty * event.priceEur)}
+                {saving ? "Saving ticket…" : `Confirm ${qty} ticket${qty === 1 ? "" : "s"} · ${euro(qty * event.priceEur)}`}
               </button>
             </div>
           </>

@@ -73,6 +73,8 @@ function StudioInner() {
   const openEvents = EVENTS.filter((e) => Boolean(e.scoutSlot));
   const [activeEventId, setActiveEventId] = useState<string | null>(initialEventId);
   const [pitch, setPitch] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   function copyContact(key: string, value: string) {
@@ -229,11 +231,19 @@ function StudioInner() {
                 {/* First convincing pitch form + auto-attached public artist card */}
                 {isOpen && !app && (
                   <form
-                    onSubmit={(e) => {
+                    onSubmit={async (e) => {
                       e.preventDefault();
-                      const result = buildInterviewRequest(profile, ev, pitch);
-                      store.saveScoutApplication(result);
-                      setActiveEventId(null);
+                      setSending(true);
+                      setError(null);
+                      try {
+                        const result = buildInterviewRequest(profile, ev, pitch);
+                        await store.saveScoutApplication(result);
+                        setActiveEventId(null);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : "Could not send request.");
+                      } finally {
+                        setSending(false);
+                      }
                     }}
                     className="border-t border-line bg-wall p-6"
                   >
@@ -293,9 +303,10 @@ function StudioInner() {
                       />
                     </label>
 
+                    {error && <p className="mt-3 text-sm font-semibold text-alert">{error}</p>}
                     <div className="mt-4 flex flex-wrap items-center gap-3">
-                      <button type="submit" className={button.primary}>
-                        Send pitch &amp; request interview
+                      <button type="submit" disabled={sending} className={button.primary}>
+                        {sending ? "Sending…" : "Send pitch & request interview"}
                       </button>
                       <button type="button" onClick={() => setActiveEventId(null)} className={button.quiet}>
                         Cancel
