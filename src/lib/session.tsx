@@ -84,11 +84,8 @@ export function useSession(): Session {
   return s;
 }
 
-export const homeFor = (user: SessionUser) => {
-  if (user.isDeveloper && user.devView === "developer") return "/artists";
-  if (user.role === "business") return "/studio/brief";
-  return "/artists";
-};
+/** Where an account starts after logging in. Every kind of account starts on its dashboard. */
+export const HOME = "/dashboard";
 
 /** Who a page is for: one kind of account, any account, or everyone ("public", no login needed). */
 export type Access = Role | "any" | "public";
@@ -105,7 +102,7 @@ export function useRequireRole(role: Access): SessionUser | null {
     if (user === undefined || role === "public") return;
     if (user === null) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
     else if (role !== "any" && user.role !== role && !(user.isDeveloper && user.devView === "developer")) {
-      router.replace(homeFor(user));
+      router.replace(HOME);
     }
   }, [user, role, router, pathname]);
   const allowed =

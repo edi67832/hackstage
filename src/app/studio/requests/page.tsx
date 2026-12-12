@@ -38,8 +38,8 @@ export default function StudioRequestsPage() {
             <Link href="/verify" className={button.primary}>
               Get verified
             </Link>
-            <Link href="/" className={button.quiet}>
-              Back to Events
+            <Link href="/dashboard" className={button.quiet}>
+              Back to Dashboard
             </Link>
           </div>
         </div>
@@ -165,9 +165,6 @@ export default function StudioRequestsPage() {
                             {ev.title}.
                           </p>
                           <div className="mt-2 flex flex-wrap gap-4 text-xs">
-                            <Link href="/" className={textLink}>
-                              View on Events page →
-                            </Link>
                             <button
                               type="button"
                               onClick={() => store.respondToScoutOffer(ev.id, "requested")}

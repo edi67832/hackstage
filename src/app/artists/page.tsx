@@ -33,7 +33,7 @@ export default function ArtistsPage() {
   });
 
   return (
-    <Shell current="artists" role="public">
+    <Shell current="artists" role="any">
       <div className={`${wrap} py-10 md:py-14`}>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>

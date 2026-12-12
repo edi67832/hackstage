@@ -1,7 +1,7 @@
 "use client";
 
-// Public artist profile sheet shown to everyone (specialization, solo/band setup,
-// star rating, verified fan/venue reviews, Spotify proof, upcoming shows).
+// Artist profile sheet (specialization, solo/band setup,
+// star rating, verified fan/venue reviews, Spotify proof).
 // For Verified Artists (R) and Developer, also unlocks the Scout Contact & In-Person Interview Pitch form!
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -59,18 +59,15 @@ export function ArtistProfileSheet({
   creator,
   initialOpenPitch = false,
   onClose,
-  onSelectEvent,
 }: {
   creator: Creator;
   initialOpenPitch?: boolean;
   onClose: () => void;
-  onSelectEvent?: (eventId: string) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const { user } = useSession();
   const store = useStore();
   const meta = getArtistMeta(creator);
-  const shows = EVENTS.filter((e) => e.headlinerId === creator.id || e.openingActIds.includes(creator.id));
   const openSlotEvent = EVENTS.find((e) => e.headlinerId === creator.id && Boolean(e.scoutSlot));
 
   const isVerifiedArtist =
@@ -248,36 +245,6 @@ export function ArtistProfileSheet({
               <span>Platforms: {list(creator.platforms.map((p) => PLATFORM_LABEL[p]))}</span>
             </div>
           </div>
-
-          {shows.length > 0 && (
-            <div className="mt-6">
-              <h3 className="text-lg font-bold">Upcoming shows</h3>
-              <ul className="mt-2.5 space-y-2">
-                {shows.map((show) => (
-                  <li key={show.id} className="flex items-center justify-between gap-3 rounded-lg bg-floor px-4 py-3 text-sm">
-                    <div>
-                      <p className="font-bold">{show.title}</p>
-                      <p className="text-soft">
-                        {show.date} · {show.time} · {show.venue}, {show.city}
-                      </p>
-                    </div>
-                    {onSelectEvent && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          ref.current?.close();
-                          onSelectEvent(show.id);
-                        }}
-                        className="shrink-0 rounded-full bg-key px-3.5 py-1.5 text-xs font-bold text-ink"
-                      >
-                        €{show.priceEur}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
           <div className="mt-7">
             <h3 className="text-lg font-bold">Reviews ({meta.reviewCount})</h3>

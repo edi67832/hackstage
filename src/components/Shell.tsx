@@ -1,10 +1,8 @@
 "use client";
 
-// Page frame for the whole app:
-// - Guests (logged out): Events and Artists only (no Get Verified until signed in).
-// - Signed-in Client / Fan (unverified): Events, Artists, and Get Verified.
-// - Verified Artist / Creator: Events, Artists, Dashboard, Offers, Studio.
-// - Business: Events, Artists, Dashboard, Campaigns.
+// Page frame for the whole app (every screen needs an account):
+// - Artist / Creator: Artists, Dashboard, Offers, Studio.
+// - Business: Artists, Dashboard, Campaigns.
 // - Developer (regele / stn only): compact mode switcher to preview Developer, Artist, Business, or Client.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,7 +14,6 @@ import { LanguageSelect } from "./LanguageSelect";
 import { Wordmark, wrap } from "./ui";
 
 export type Step =
-  | "events"
   | "artists"
   | "dashboard"
   | "brief"
@@ -33,7 +30,6 @@ const CAMPAIGN_STEPS: Step[] = ["brief", "casting", "campaign", "campaigns"];
 const STUDIO_STEPS: Step[] = ["studio", "requests", "verify"];
 
 const ICONS = {
-  events: <path d="M4 7h16v12H4zM8 3v4M16 3v4M4 11h16" />,
   artists: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />,
   dashboard: <path d="M4 20V11M9.5 20V5M15 20v-7M20.5 20V8M3 20.5h18" />,
   campaigns: <path d="M4 10v4h3l9 5V5l-9 5H4zM19.5 9.5v5M8 14.5l1.5 5" />,
@@ -111,7 +107,6 @@ export function Shell({ current, role = "business", children }: { current: Step;
       { id: "studio", label: copy.requests, href: "/studio/requests", ready: true, active: STUDIO_STEPS.includes(current), badge: requestCount },
     );
   }
-  // When session === null (logged out): ONLY Events & Artists are shown (Get Verified requires login).
 
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
@@ -258,28 +253,16 @@ function Account({ user, onProfile }: { user: SessionUser | null | undefined; on
   const { setUser } = useSession();
   const store = useStore();
   const copy = t(store.lang).nav;
-  const cartCount = store.cart.reduce((sum, item) => sum + item.quantity, 0);
-  const tickets = store.tickets.reduce((sum, order) => sum + order.quantity, 0);
 
   async function logout() {
     await post("/api/auth/logout", {}).catch(() => undefined);
     store.clearAccount();
     setUser(null);
-    router.replace("/");
+    router.replace("/login");
   }
 
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-4">
-      {cartCount > 0 && (
-        <Link href="/#ticket-cart" className="shrink-0 rounded-full bg-key px-3 py-1.5 text-xs font-bold text-ink">
-          Cart ({cartCount})
-        </Link>
-      )}
-      {tickets > 0 && (
-        <Link href="/#my-tickets" className="hidden shrink-0 rounded-full bg-floor px-3 py-1.5 font-semibold hover:bg-line/70 lg:inline-flex">
-          {copy.tickets(tickets)}
-        </Link>
-      )}
       <LanguageSelect />
       {user === null && (
         <Link href="/login" className={accountLink}>

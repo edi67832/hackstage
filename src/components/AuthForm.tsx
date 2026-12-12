@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PAPERS } from "@/data/looks";
-import { homeFor, useSession } from "@/lib/session";
+import { HOME, useSession } from "@/lib/session";
 import { DEV_PROFILE, post, useStore } from "@/lib/store";
 import type { Role, SessionUser } from "@/lib/types";
 import { GroupShot } from "./GroupShot";
@@ -78,9 +78,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       }
       setUser(user);
       await refresh();
-      const isPublicNext = next === "/" || Boolean(next?.startsWith("/#")) || Boolean(next?.startsWith("/artists"));
-      const ready = isPublicNext || user.isDeveloper || user.role === "business" || user.role === "creator";
-      router.replace(next && ready ? next : homeFor(user));
+      router.replace(next ?? HOME);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setBusy(false);
@@ -92,16 +90,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <div className="roll" />
       <div className={`${wrap} relative z-10 grid flex-1 items-start gap-8 pt-8 pb-10 md:pt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14`}>
         <div>
-          <div className="flex items-center justify-between gap-4">
-            <Link href="/" className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">
-              creatormatch
-            </Link>
-            <Link href="/" className={`${textLink} text-sm`}>
-              ← Browse events
-            </Link>
-          </div>
+          <p className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">creatormatch</p>
           <h1 className="display mt-8 text-[clamp(3.6rem,8vw,7.6rem)]">
-            {signup ? "Join the casting" : "Welcome back to the studio"}
+            {signup ? "Join the casting" : "Start earning money now"}
           </h1>
           <p className="mt-6 max-w-[42ch] leading-relaxed md:text-lg">
             Brands find creators by fit, not by followers. Creators get offers that suit them, and a real say in the answer.
