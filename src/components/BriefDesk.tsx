@@ -47,7 +47,7 @@ export function BriefDesk() {
   if (brief && !rewriting) return <CallSheet brief={brief} onRewrite={() => setRewriting(true)} />;
 
   return (
-    <form onSubmit={read} className="rounded-xl bg-wall p-5 md:p-7">
+    <form onSubmit={read} className="rounded-2xl border border-ink/15 bg-wall p-5 shadow-2xl shadow-ink/15 md:p-7">
       <label htmlFor="brief" className="display block text-[2rem] leading-none md:text-4xl">
         {copy.heading}
       </label>
@@ -115,7 +115,7 @@ function CallSheet({ brief, onRewrite }: { brief: Brief; onRewrite: () => void }
   const problem = brief.budget < 100 ? copy.minBudgetError : from >= to ? copy.ageOrderError : "";
 
   return (
-    <section aria-labelledby="sheet-title" className="rounded-xl bg-wall p-5 md:p-7">
+    <section aria-labelledby="sheet-title" className="rounded-2xl border border-ink/15 bg-wall p-5 shadow-2xl shadow-ink/15 md:p-7">
       <h2 id="sheet-title" className="display text-4xl">
         {say(brief.product)} {copy.by} {say(brief.brand)}
       </h2>

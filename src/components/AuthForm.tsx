@@ -14,7 +14,7 @@ import type { Role, SessionUser, VerificationRequest, VerifiedArtistProfile } fr
 import type { Interest, Vibe } from "@/lib/vocab";
 import { GroupShot } from "./GroupShot";
 import { LanguageSelect } from "./LanguageSelect";
-import { button, textLink, wrap } from "./ui";
+import { SplitHeadline, button, textLink, wrap } from "./ui";
 
 const CAST = ["daria-popescu", "robert-ilie", "ilinca-dobre", "david-radu", "bianca-neagu"];
 const input =
@@ -226,19 +226,22 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <div className={`${wrap} relative z-10 grid flex-1 items-start gap-8 pt-8 pb-10 md:pt-12 lg:grid-cols-[0.95fr_1.15fr] lg:gap-12`}>
         <div className="lg:sticky lg:top-10">
           <div className="flex items-center justify-between gap-4">
-            <p className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">creatormatch</p>
-            <LanguageSelect className="bg-wall/75" />
+            <p className="inline-flex items-center font-display text-[1.45rem] leading-none font-black tracking-[-0.04em] text-ink">
+              creator<span className="ml-0.5 rounded-md bg-key px-1.5 py-0.5 text-ink">match</span>
+            </p>
+            <LanguageSelect className="border-ink/20 bg-wall/95 shadow-xs" />
           </div>
-          <h1 className="display mt-8 text-[clamp(3.4rem,7.2vw,6.8rem)]">
-            {signup ? tr("Join the casting") : tr("Start earning money now")}
-          </h1>
-          <p className="mt-6 max-w-[42ch] leading-relaxed md:text-lg">
+          <SplitHeadline
+            text={signup ? tr("Join the casting") : tr("Start earning money now")}
+            className="mt-8 text-[clamp(3rem,6.4vw,5.6rem)]"
+          />
+          <p className="mt-5 max-w-[44ch] font-medium leading-relaxed text-ink/80 md:text-lg">
             {tr("Brands find creators by fit, not by followers. Creators get verified, collaborate through scouts, and reply to public campaigns.")}
           </p>
         </div>
 
         {submittedRequest ? (
-          <div className="rounded-xl bg-wall p-6 md:p-8">
+          <div className="rounded-2xl border border-line bg-wall p-6 shadow-xl shadow-ink/5 md:p-8">
             <span className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
               {tr("Verification in progress")}
             </span>
@@ -290,9 +293,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </div>
           </div>
         ) : (
-        <form onSubmit={submit} className="rounded-xl bg-wall p-5 md:p-7" noValidate>
+        <form onSubmit={submit} className="rounded-2xl border border-ink/15 bg-wall p-6 shadow-2xl shadow-ink/15 md:p-8" noValidate>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold tracking-wide text-ink">
+            <p className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3 py-1 text-xs font-bold tracking-wide text-key">
               {tr("Get verified")}
             </p>
             {showArtistVerify && (

@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import type { DevView, Role, SessionUser } from "@/lib/types";
 import * as repo from "./repo";
+import { isSupabaseConfigured } from "./supabase";
 
 export const SESSION_COOKIE = "cm_session";
 export const DEV_MODE_COOKIE = "cm_dev_mode";
@@ -11,6 +12,7 @@ export const DEV_MODE_COOKIE = "cm_dev_mode";
 export const DEV_USERNAME = "regele";
 /** The stored account. Sign-up doesn't allow ":" in usernames, so nobody else can register this one. */
 export const DEV_ACCOUNT = "dev:regele";
+const DEV_FALLBACK_TOKEN = "dev-regele-local-session";
 const SESSION_DAYS = 30;
 
 const VALID_DEV_VIEWS = new Set<DevView>(["developer", "creator", "business"]);
@@ -41,10 +43,25 @@ export async function setDevMode(mode: DevView) {
   });
 }
 
+export async function startDevFallbackSession() {
+  const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
+  const store = await cookies();
+  store.set(SESSION_COOKIE, DEV_FALLBACK_TOKEN, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    expires,
+  });
+  await setDevMode("developer");
+}
+
 export async function endSession() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
-  if (token) await repo.deleteSession(hashToken(token));
+  if (token && token !== DEV_FALLBACK_TOKEN && isSupabaseConfigured()) {
+    await repo.deleteSession(hashToken(token));
+  }
   store.delete(SESSION_COOKIE);
   store.delete(DEV_MODE_COOKIE);
 }
@@ -53,6 +70,23 @@ export async function getUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) return null;
+
+  if (token === DEV_FALLBACK_TOKEN) {
+    if (isSupabaseConfigured() || process.env.NODE_ENV === "production") return null;
+    const rawMode = cookieStore.get(DEV_MODE_COOKIE)?.value as DevView | undefined;
+    const devView: DevView = rawMode && VALID_DEV_VIEWS.has(rawMode) ? rawMode : "developer";
+    return {
+      id: "dev-regele",
+      username: DEV_USERNAME,
+      role: devView === "business" ? "business" : "creator",
+      creatorId: "u-regele",
+      listed: true,
+      isDeveloper: true,
+      devView,
+    };
+  }
+
+  if (!isSupabaseConfigured()) return null;
   const session = await repo.findSession(hashToken(token));
   if (!session) return null;
   const user = await repo.findUserById(session.userId);

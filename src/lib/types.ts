@@ -25,8 +25,6 @@ export type Creator = {
   /** Their usual fee in EUR for one TikTok or Reel plus two stories. */
   fee: number;
   bio: string;
-  /** Optional portrait in /public/creators. Falls back to initials. */
-  photo?: string;
 };
 
 export type Brief = {

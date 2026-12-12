@@ -1,6 +1,5 @@
 // 20 fictional demo creators. Names, handles and numbers are made up.
 // Person 2 owns the content: edit freely, keep the shape (see Creator in lib/types.ts).
-// Add a portrait by dropping /public/creators/<id>.jpg and setting `photo`.
 import type { Creator } from "@/lib/types";
 
 export const CREATORS: Creator[] = [

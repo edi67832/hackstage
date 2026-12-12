@@ -11,8 +11,8 @@ import { useStore } from "@/lib/store";
 import type { Brief, Campaign, Creator, OfferStatus, Post } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
 import { GroupShot } from "./GroupShot";
-import { paperOf } from "./Portrait";
 import { Thumb, textLink, wrap } from "./ui";
+import { useLooks } from "@/lib/looks";
 
 // Literal class names, so Tailwind can see them.
 const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3", "md:grid-cols-4", "md:grid-cols-5"];
@@ -39,6 +39,7 @@ export function CampaignBoard({
   actions?: (copy: () => Promise<void>, copied: string) => React.ReactNode;
   changeCast?: boolean;
 }) {
+  const { paperOf } = useLooks();
   const { say, day } = usePhrases();
   const { lang } = useStore();
   const text = t(lang).campaign;

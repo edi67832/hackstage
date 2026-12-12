@@ -13,8 +13,9 @@ import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import type { Creator, EventItem, ScoutApplication, VerifiedArtistProfile } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
-import { Figure, paperOf } from "./Portrait";
+import { Figure } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button, textLink } from "./ui";
+import { useLooks } from "@/lib/looks";
 
 function buildRequest(profile: VerifiedArtistProfile, event: EventItem, pitch: string): ScoutApplication {
   const slot = event.scoutSlot!;
@@ -66,6 +67,7 @@ export function ArtistProfileSheet({
   initialOpenPitch?: boolean;
   onClose: () => void;
 }) {
+  const { paperOf } = useLooks();
   const { lang, tr, rich, say, day } = usePhrases();
   const ref = useRef<HTMLDialogElement>(null);
   const { user } = useSession();
