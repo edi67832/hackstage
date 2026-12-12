@@ -1,26 +1,87 @@
 @import "tailwindcss";
 
+/*
+  CREATORMATCH design tokens. The look borrows from festival lineup posters:
+  midnight indigo, riso pink and sun yellow, condensed poster type for names.
+  Designers: change colours here once and every screen follows.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --night: #1d1452; /* page */
+  --stage: #2a1f6e; /* raised surfaces on night */
+  --line: rgb(246 243 255 / 0.14);
+  --paper: #f6f3ff; /* text on night, page on the creator's phone */
+  --haze: #b3abde; /* supporting text on night */
+  --low: #7d73b3; /* cut acts, quiet text */
+  --pink: #ff5fa8; /* actions, picked */
+  --sun: #ffd84a; /* the headliner, highlights */
+  --lilac: #b9a8ff;
+  --mint: #8fe3c8;
+  --ink: #1d1452; /* text on paper */
+  --ink-soft: #5b5390;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-night: var(--night);
+  --color-stage: var(--stage);
+  --color-line: var(--line);
+  --color-paper: var(--paper);
+  --color-haze: var(--haze);
+  --color-low: var(--low);
+  --color-pink: var(--pink);
+  --color-sun: var(--sun);
+  --color-lilac: var(--lilac);
+  --color-mint: var(--mint);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-poster);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--night);
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--night);
+  color: var(--paper);
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sun);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* The one orchestrated moment: lineup names arrive by billing order. */
+@keyframes billing {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.billing {
+  animation: billing 520ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes ring {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+.ring-fill {
+  animation: ring 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .billing,
+  .ring-fill {
+    animation: none;
+  }
 }
