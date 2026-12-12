@@ -1,32 +1,48 @@
 "use client";
 
-// One shared state for the demo flow, kept in sessionStorage so a refresh
-// mid-pitch doesn't lose anything. No login, no database.
+// Kept in sessionStorage so a refresh mid-pitch doesn't lose anything:
+// - the business's draft in progress (brief, casting, picks, plan),
+// - the stage side: tickets, the artist verification and pitches to scouts.
+// Accounts, sent campaigns and offers live on the server (see lib/session.tsx).
+// The language is remembered on the device (localStorage), whoever is signed in.
+// Logging in or out clears what belongs to an account, so two accounts in one tab never share it.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Brief, Campaign, MatchResult, Offer } from "./types";
-
-export type Answer = "accepted" | "declined" | "suggested";
+import { DEFAULT_LANG, type Lang } from "./i18n";
+import type {
+  Brief,
+  Campaign,
+  MatchResult,
+  ScoutApplication,
+  ScoutApplicationStatus,
+  TicketOrder,
+  VerifiedArtistProfile,
+} from "./types";
 
 type State = {
+  /** Set by /verify. Only creator accounts can verify, and it unlocks the Artist Studio. */
+  verifiedProfile: VerifiedArtistProfile | null;
+  tickets: TicketOrder[];
+  /** Keyed by eventId */
+  scoutApplications: Record<string, ScoutApplication>;
+  /** Keyed by eventId -> list of extra accepted opening act names/ids */
+  acceptedOpeningActs: Record<string, { id: string; name: string; specialization: string }[]>;
+  // The business draft: Brief -> Casting -> Campaign.
   briefText: string;
   brief: Brief | null;
   matches: MatchResult | null;
   picked: string[];
-  offers: Record<string, Offer>;
-  answers: Record<string, Answer>;
-  /** What a creator wrote when they suggested a change. */
-  notes: Record<string, string>;
   campaign: Campaign | null;
 };
 
 const EMPTY: State = {
+  verifiedProfile: null,
+  tickets: [],
+  scoutApplications: {},
+  acceptedOpeningActs: {},
   briefText: "",
   brief: null,
   matches: null,
   picked: [],
-  offers: {},
-  answers: {},
-  notes: {},
   campaign: null,
 };
 
@@ -34,24 +50,32 @@ const EMPTY: State = {
 export const CLEAR_RESULTS = {
   matches: null,
   picked: [],
-  offers: {},
-  answers: {},
-  notes: {},
   campaign: null,
 } satisfies Partial<State>;
 
-const KEY = "creatormatch:v2";
+const KEY = "creatormatch:v4";
+const LANG_KEY = "creatormatch:lang";
 
 type Store = State & {
   ready: boolean;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
   update: (patch: Partial<State>) => void;
+  /** Clears the business draft only. */
   reset: () => void;
+  /** Clears everything tied to an account. Tickets bought before logging in can stay. */
+  clearAccount: (options?: { keepTickets?: boolean }) => void;
+  buyTickets: (eventId: string, quantity: number, priceEur: number) => TicketOrder;
+  completeVerification: (profile: VerifiedArtistProfile) => void;
+  saveScoutApplication: (app: ScoutApplication) => void;
+  respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>(EMPTY);
+  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -59,6 +83,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const saved = sessionStorage.getItem(KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved state once on load
       if (saved) setState({ ...EMPTY, ...JSON.parse(saved) });
+      const savedLang = localStorage.getItem(LANG_KEY);
+      if (savedLang === "en" || savedLang === "ro") setLangState(savedLang);
     } catch {
       // Private mode or bad data: start fresh.
     }
@@ -74,10 +100,110 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state, ready]);
 
-  const update = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
-  const reset = useCallback(() => setState(EMPTY), []);
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    if (!ready) return;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // Storage blocked: language still works in memory.
+    }
+  }, [lang, ready]);
 
-  const value = useMemo(() => ({ ...state, ready, update, reset }), [state, ready, update, reset]);
+  const setLang = useCallback((next: Lang) => setLangState(next), []);
+  const update = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
+  const reset = useCallback(() => setState((s) => ({ ...s, ...CLEAR_RESULTS, brief: null, briefText: "" })), []);
+
+  const clearAccount = useCallback(
+    ({ keepTickets = false }: { keepTickets?: boolean } = {}) =>
+      setState((s) => ({ ...EMPTY, tickets: keepTickets ? s.tickets : [] })),
+    [],
+  );
+
+  const buyTickets = useCallback((eventId: string, quantity: number, priceEur: number) => {
+    const order: TicketOrder = {
+      id: `TKT-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      eventId,
+      quantity,
+      totalEur: quantity * priceEur,
+      purchasedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+    };
+    setState((s) => ({ ...s, tickets: [order, ...s.tickets] }));
+    return order;
+  }, []);
+
+  const completeVerification = useCallback((profile: VerifiedArtistProfile) => {
+    setState((s) => ({ ...s, verifiedProfile: profile }));
+  }, []);
+
+  const saveScoutApplication = useCallback((app: ScoutApplication) => {
+    setState((s) => ({
+      ...s,
+      scoutApplications: { ...s.scoutApplications, [app.eventId]: app },
+    }));
+  }, []);
+
+  const respondToScoutOffer = useCallback((eventId: string, status: ScoutApplicationStatus, counterNote?: string) => {
+    setState((s) => {
+      const existing = s.scoutApplications[eventId];
+      if (!existing) return s;
+      const updatedApp: ScoutApplication = {
+        ...existing,
+        status,
+        counterNote: status === "suggested" ? counterNote?.trim() : undefined,
+      };
+      const nextActs = { ...s.acceptedOpeningActs };
+      if (status === "accepted" && s.verifiedProfile) {
+        const current = nextActs[eventId] ?? [];
+        if (!current.some((a) => a.id === s.verifiedProfile!.id)) {
+          nextActs[eventId] = [
+            ...current,
+            {
+              id: s.verifiedProfile.id,
+              name: s.verifiedProfile.name,
+              specialization: s.verifiedProfile.specialization,
+            },
+          ];
+        }
+      } else if (s.verifiedProfile && nextActs[eventId]) {
+        nextActs[eventId] = nextActs[eventId].filter((a) => a.id !== s.verifiedProfile!.id);
+      }
+      return {
+        ...s,
+        scoutApplications: { ...s.scoutApplications, [eventId]: updatedApp },
+        acceptedOpeningActs: nextActs,
+      };
+    });
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      ...state,
+      ready,
+      lang,
+      setLang,
+      update,
+      reset,
+      clearAccount,
+      buyTickets,
+      completeVerification,
+      saveScoutApplication,
+      respondToScoutOffer,
+    }),
+    [
+      state,
+      ready,
+      lang,
+      setLang,
+      update,
+      reset,
+      clearAccount,
+      buyTickets,
+      completeVerification,
+      saveScoutApplication,
+      respondToScoutOffer,
+    ],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

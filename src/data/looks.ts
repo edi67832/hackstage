@@ -90,6 +90,36 @@ const PINE = "#1f5c4d";
 const SUN = "#ffcf4a";
 const PINK = "#f28bb0";
 
+/**
+ * The look for any creator id. The 20 demo creators have hand-made looks below;
+ * creators who sign up get one put together from their id, so it never changes.
+ */
+export function lookOf(id: string): Look {
+  if (LOOKS[id]) return LOOKS[id];
+  let h = 2166136261;
+  for (const ch of id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  const pick = <T,>(list: readonly T[]) => {
+    h = Math.imul(h ^ (h >>> 13), 2654435761) >>> 0;
+    return list[h % list.length];
+  };
+  const tops: Top[] = ["tee", "stripes", "roll", "hoodie", "collar", "blazer", "tank", "dungarees"];
+  return {
+    paper: pick(Object.keys(PAPERS) as Paper[]),
+    skin: pick([FAIR, PEACH, TAN, OLIVE, BROWN]),
+    hair: pick<Hair>(["crop", "quiff", "curls", "afro", "long", "wavy", "bob", "bun", "pony", "braids", "buzz", "mullet", "shag"]),
+    hairColor: pick([BLACK, DARK, CHESTNUT, COPPER, BLOND]),
+    top: pick(tops),
+    topColor: pick([PLUM, COBALT, TOMATO, PINE, SUN, PINK]),
+    topAccent: WHITE,
+    mouth: pick<Mouth>(["smile", "grin", "closed", "smirk", "open"]),
+    eyes: pick<Eyes>(["open", "happy", "side", "low"]),
+    face: pick(["oval", "square", "round"] as const),
+    tilt: pick([-5, -3, 0, 3, 5]),
+    extras: [pick<Extra>(["glasses", "hoops", "blushed", "freckles", "stubble", "drops", "headphones"])],
+    extraColor: pick([PLUM, SUN, TOMATO, COBALT]),
+  };
+}
+
 export const LOOKS: Record<string, Look> = {
   "david-radu": { paper: "marigold", skin: TAN, hair: "curls", hairColor: BLACK, top: "tee", topColor: COBALT, topAccent: WHITE, mouth: "smirk", eyes: "low", face: "square", tilt: -4, extras: ["stubble", "neckphones"], extraColor: PLUM },
   "alexia-stan": { paper: "sky", skin: PEACH, hair: "wavy", hairColor: BLOND, top: "tank", topColor: TOMATO, topAccent: WHITE, mouth: "grin", eyes: "happy", tilt: 5, extras: ["hoops", "blushed"], extraColor: SUN },

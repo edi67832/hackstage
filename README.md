@@ -6,14 +6,71 @@ CREATORMATCH helps brands find the right content creators without hours of searc
 
 ## How it works
 
+Events and artists are open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+
+**Open to everyone**
+
 | Screen | Address | What happens |
 |---|---|---|
-| Brief | `/` | The brand writes about its launch, then checks and corrects what the app understood. |
-| Casting | `/casting` | Creators are ranked by fit. Switch to "Most followers" to see how different that list looks. |
-| Campaign | `/campaign` | The picked creators together, with ideas, dates, replies and the budget. |
-| Creator's offer | `/offer/<creator id>` | What the creator sees: the fee, whether it matches their usual rate, and ideas in their style. They can accept, suggest a change or decline. |
+| Events | `/` | Concerts with line-ups, artist ratings and demo tickets. |
+| Artists | `/artists` | The cast with their ratings, reviews and stage setup. |
 
-The 20 creators are fictional, and so are their numbers.
+Tickets, artist verification and pitches to scouts are kept in the browser tab, not in the account. Logging out clears them.
+
+**Dashboards**
+
+Pick a month (or all six) at the top, or click a month in any chart. Every number on the page follows that choice, and each tile compares a month with the one before.
+
+| | Business | Creator |
+|---|---|---|
+| Money | Spent, counted when a creator's post goes live. Money promised to creators who accepted but haven't posted shows underneath. | Earned, counted when your post goes live. |
+| Views | From paid posts, as entered by the creators. | From your paid posts. |
+| Also | Revenue (entered per campaign on its Sent page, counted in the month it was sent) and the creators you worked with, listed with offers, posts, pay and views. | Offers received, and the businesses you partnered with (posted for), listed with offers, posts, pay and views. |
+
+How the numbers get in: after accepting, a creator opens the offer and clicks **Mark as posted** with the link and view count (and can update the views later). The business enters **revenue** on a sent campaign's page. The dashboard reminds each side when something is missing.
+
+**Business side**
+
+| Screen | Address | What happens |
+|---|---|---|
+| Brief | `/studio/brief` | The brand writes about its launch, then checks and corrects what the app understood. |
+| Casting | `/casting` | Listed creators are ranked by fit. Switch to "Most followers" to see how different that list looks. |
+| Campaign | `/campaign` | The draft: the picked creators together, with ideas, dates and the budget. **Send offers** sends each creator their offer. |
+| Sent | `/campaigns`, `/campaigns/<id>` | Every sent campaign and each creator's answer. The Sent tab shows a red count when new answers come in. |
+
+**Creator side**
+
+| Screen | Address | What happens |
+|---|---|---|
+| Offers | `/inbox` | Every offer sent to this creator. The Offers tab (and the browser tab title) shows a red count for unread offers. |
+| One offer | `/inbox/<id>` | The fee, whether it matches their usual rate, and ideas in their style. They can accept, suggest a change or decline, and change their answer later. |
+| Profile | `/profile` | What businesses match against. New creators fill it in once before they show up in casting. |
+| Get verified | `/verify` | A short form about their sound and following. It's a demo: nothing is checked. It unlocks the Studio. |
+| Studio | `/studio`, `/studio/requests` | Open slots at concerts, with the scout's contact. Creators send a pitch and follow it under Requests. |
+
+**Language**
+
+The EN/RO switch covers the menu, the brief, casting, campaigns and offers. Events, artists, the studio, dashboards, profile and login are still English only. The texts are in `src/lib/i18n.ts`.
+
+The 20 seeded creators are fictional, and so are their numbers.
+
+### Test accounts
+
+The first time the app runs it creates `data/db.json` with these accounts:
+
+| Account | Username | Password |
+|---|---|---|
+| Business | `demo.business` | `business123` |
+| Two more demo businesses | `vela.drinks`, `urban.thread` | `business123` |
+| Each of the 20 creators | first name and last name with a dot, no accents: `robert.ilie`, `daria.popescu`, `rares.costache`, `teodora.lazar`… | `creator123` |
+
+The file also gets six months of fictional history (campaigns, posts, views and revenue, marked `demo` in the file), so the dashboards have past months to show. It's made in `src/lib/server/history.ts`, and the numbers behind the dashboards are worked out in `src/lib/server/stats.ts`.
+
+To test both sides at once, use a normal window for the business and a private window for a creator. To start over, stop the server, delete `data/db.json` and start it again.
+
+### Where the data lives
+
+Accounts, sessions, sent campaigns and offers are stored in `data/db.json` (git-ignored). That's for local testing only: Vercel can't write to its disk. Everything that touches storage is in `src/lib/server/repo.ts`, so moving to Supabase or Vercel Postgres means rewriting the functions in that one file. Passwords are hashed with scrypt, and sessions are random tokens in an httpOnly cookie.
 
 ## Run it
 
@@ -26,7 +83,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and click **Fill in an example** for a ready-made brief.
+Open http://localhost:3000 and log in with a test account. As a business, go to **Campaigns** and click **Fill in an example** for a ready-made brief.
 
 To see the phone layout, open http://localhost:3000/preview. It shows any page inside phone frames.
 
@@ -66,8 +123,10 @@ AI reads the brief and writes the words. It never changes a score.
 | Matching and score weights | `src/lib/scoring.ts` |
 | AI prompts | `src/lib/ai.ts` |
 | Built-in texts used without AI | `src/lib/templates.ts` |
+| Accounts, sessions, campaigns and offers (storage) | `src/lib/server/repo.ts` |
+| Login checks for API routes | `src/lib/server/auth.ts` |
 
-Built with React, Next.js 16, TypeScript and Tailwind CSS 4. There is no login or database: the current brief lives in the browser tab.
+Built with React, Next.js 16, TypeScript and Tailwind CSS 4. The business's draft brief lives in the browser tab until its offers are sent.
 
 ## Branches
 

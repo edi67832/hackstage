@@ -15,9 +15,9 @@ export const textLink = "font-semibold underline decoration-ink/30 decoration-2 
 
 export const wrap = "mx-auto w-full max-w-[1360px] px-5 md:px-10";
 
-export function Wordmark() {
+export function Wordmark({ href = "/" }: { href?: string }) {
   return (
-    <Link href="/" className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">
+    <Link href={href} className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">
       creatormatch
     </Link>
   );
@@ -53,5 +53,26 @@ export function CloseIcon({ className = "size-5" }: { className?: string }) {
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
       <path d="M6 6l12 12M18 6L6 18" />
     </svg>
+  );
+}
+
+export function VerifiedBadge({ label = "Verified artist", compact = false }: { label?: string; compact?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-full bg-key px-2.5 py-0.5 text-xs font-bold text-ink">
+      <CheckIcon className="size-3.5" />
+      {!compact && <span>{label}</span>}
+    </span>
+  );
+}
+
+export function StarRating({ rating, count }: { rating: number; count?: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-sm font-semibold tabular-nums">
+      <svg viewBox="0 0 24 24" className="size-4 fill-ink text-ink" aria-hidden="true">
+        <path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.3l-5.9 3.2 1.2-6.5-4.8-4.6 6.6-.9z" />
+      </svg>
+      <span>{rating.toFixed(1)}</span>
+      {count !== undefined && <span className="font-normal text-soft">({count})</span>}
+    </span>
   );
 }

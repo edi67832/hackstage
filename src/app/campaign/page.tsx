@@ -1,92 +1,113 @@
 "use client";
 
-// The finished campaign: the picked cast together on one set,
-// then who posts what and when, and where the money goes.
-import Link from "next/link";
+// The draft campaign: the picked cast, the plan and the budget, then one button that
+// sends every creator their offer. After that the campaign lives under Sent.
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { GroupShot } from "@/components/GroupShot";
-import { paperOf } from "@/components/Portrait";
+import { useEffect, useRef, useState } from "react";
+import { CampaignBoard } from "@/components/CampaignBoard";
 import { Shell } from "@/components/Shell";
-import { Thumb, button, textLink, wrap } from "@/components/ui";
-import { getCreator } from "@/data/creators";
-import { euro } from "@/lib/format";
+import { button } from "@/components/ui";
+import { t } from "@/lib/i18n";
+import { useSession } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
 import type { Campaign } from "@/lib/types";
 
-// Literal class names, so Tailwind can see them.
-const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3", "md:grid-cols-4", "md:grid-cols-5"];
-
 export default function CampaignPage() {
   const store = useStore();
   const router = useRouter();
-  const { brief, picked, campaign, answers, notes } = store;
+  const { user } = useSession();
+  const { brief, picked, campaign, matches, lang } = store;
+  const copy = t(lang).campaign;
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
+  const isBusiness = user?.role === "business";
+  const leaving = useRef(false);
+
+  // The draft is done once its offers are sent: clear it as this page unmounts.
+  useEffect(() => () => {
+    if (leaving.current) store.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run on unmount only
+  }, []);
 
   useEffect(() => {
-    if (!store.ready) return;
+    if (!store.ready || !isBusiness) return;
     if (!brief || picked.length === 0) {
-      router.replace(brief ? "/casting" : "/");
+      router.replace(brief ? "/casting" : "/studio/brief");
       return;
     }
     if (campaign) return;
     let cancelled = false;
-    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked })
+    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked, lang })
       .then(({ campaign }) => !cancelled && store.update({ campaign }))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "We couldn't build the campaign."));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : copy.loadError));
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- build once per set of picks
-  }, [store.ready, brief, picked, campaign, attempt]);
+  }, [store.ready, isBusiness, brief, picked, campaign, attempt]);
 
   if (!brief || picked.length === 0) return <Shell current="campaign">{null}</Shell>;
 
-  const paper = paperOf(picked[0]);
-  const cast = picked.flatMap((id) => getCreator(id) ?? []);
-  // A creator who declined isn't paid, so their share goes back in the budget.
-  const paid = cast.filter((c) => answers[c.id] !== "declined").map((c) => ({ creator: c, fee: offerFee(brief, c) }));
-  const spent = paid.reduce((sum, p) => sum + p.fee, 0);
-  const left = brief.budget - spent;
-  // The photo shows who is still in. If everyone said no, keep the original cast.
-  const inShot = paid.length > 0 ? paid.map((p) => p.creator.id) : picked;
+  const all = matches ? [...matches.lineup, ...matches.cut].map((m) => m.creator) : [];
+  const cast = picked.flatMap((id) => all.filter((c) => c.id === id));
+  const fees = Object.fromEntries(cast.map((c) => [c.id, offerFee(brief, c)]));
 
-  async function copy() {
+  async function send() {
     if (!campaign || !brief) return;
-    const lines = [
-      `${campaign.title} (${brief.product} by ${brief.brand})`,
-      campaign.concept,
-      "",
-      ...campaign.pieces
-        .filter((p) => answers[p.creatorId] !== "declined")
-        .map((p) => `${p.date}: ${getCreator(p.creatorId)?.name}. ${p.idea} (${p.format})`),
-      "",
-      `Budget: ${euro(spent)} of ${euro(brief.budget)}`,
-    ];
+    setSending(true);
+    setSendError("");
     try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied("Plan copied");
-    } catch {
-      setCopied("Copying is blocked here");
+      const { id } = await post<{ id: string }>("/api/campaigns", { brief, campaign, creatorIds: picked, lang });
+      // Leave first: clearing the draft while still here would bounce this page back to the brief.
+      leaving.current = true;
+      router.push(`/campaigns/${id}?sent=1`);
+    } catch (e) {
+      setSendError(e instanceof Error ? e.message : copy.sendError);
+      setSending(false);
     }
-    setTimeout(() => setCopied(""), 2200);
   }
 
   return (
     <Shell current="campaign">
-      <section className="overflow-hidden" style={{ background: paper, ["--paper" as string]: paper }}>
-        <div className="roll" />
-        <div className={`${wrap} grid items-end gap-x-10 pt-9 md:pt-14 lg:min-h-[34rem] lg:grid-cols-2`}>
-          <div className="self-center lg:pb-14">
-            {campaign ? (
-              <>
-                <h1 className="display text-[clamp(4.6rem,9.5vw,9rem)]">{campaign.title}</h1>
-                <p className="mt-6 max-w-[46ch] text-lg leading-relaxed md:mt-8">{campaign.concept}</p>
-              </>
-            ) : error ? (
+      {campaign ? (
+        <CampaignBoard
+          brief={brief}
+          campaign={campaign}
+          creators={cast}
+          fees={fees}
+          changeCast
+          actions={(copyPlan, copied) => (
+            <>
+              <button className={`${button.primary} max-md:w-full`} onClick={send} disabled={sending}>
+                {sending ? copy.sending : copy.sendOffers(cast.length)}
+              </button>
+              <button className={`${button.quiet} max-md:w-full`} onClick={copyPlan} aria-live="polite">
+                {copied || copy.copyPlan}
+              </button>
+              <button
+                className={`${button.quiet} max-md:w-full`}
+                onClick={() => {
+                  store.reset();
+                  router.push("/studio/brief");
+                }}
+              >
+                {copy.startNewBrief}
+              </button>
+              {sendError && (
+                <p role="alert" className="w-full font-semibold text-alert">
+                  {sendError}
+                </p>
+              )}
+            </>
+          )}
+        />
+      ) : (
+        <section className="bg-floor">
+          <div className="mx-auto w-full max-w-[1360px] px-5 py-16 md:px-10">
+            {error ? (
               <div role="alert">
                 <p className="text-lg font-bold">{error}</p>
                 <button
@@ -96,108 +117,17 @@ export default function CampaignPage() {
                     setAttempt((a) => a + 1);
                   }}
                 >
-                  Try again
+                  {copy.tryAgain}
                 </button>
               </div>
             ) : (
               <p role="status" className="display text-[clamp(3.4rem,6vw,5.5rem)]">
-                Writing your campaign…
+                {copy.writing}
               </p>
             )}
           </div>
-          <GroupShot
-            ids={inShot}
-            overlap={inShot.length > 1 ? 0.3 : 0}
-            className={`mx-auto mt-8 w-full lg:mt-0 ${inShot.length === 1 ? "max-w-[360px]" : inShot.length === 2 ? "max-w-[560px]" : "max-w-[680px] px-[4%]"}`}
-          />
-        </div>
-      </section>
-
-      {campaign && (
-        <div className={`${wrap} py-12 md:py-20`}>
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">Who posts what</h2>
-            <Link href="/casting" className={`${textLink} inline-flex min-h-11 items-center`}>
-              Change the cast
-            </Link>
-          </div>
-
-          <ol className={`mt-8 grid gap-x-6 gap-y-9 ${COLUMNS[campaign.pieces.length] ?? "md:grid-cols-5"}`}>
-            {campaign.pieces.map((piece) => {
-              const c = getCreator(piece.creatorId);
-              if (!c) return null;
-              const answer = answers[c.id];
-              const declined = answer === "declined";
-              return (
-                <li key={piece.creatorId} className="flex flex-col border-t-2 border-ink pt-4">
-                  <div className={declined ? "opacity-50" : ""}>
-                    <div className="flex items-start justify-between gap-3">
-                      <p className={`display text-5xl ${declined ? "line-through" : ""}`}>{piece.date}</p>
-                      <Thumb id={c.id} className="size-14" />
-                    </div>
-                    <h3 className="mt-3 text-lg font-bold">{c.name}</h3>
-                    <p className="mt-1 leading-relaxed">{piece.idea}</p>
-                    <p className="mt-2 text-sm text-soft">{piece.format}</p>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 text-sm">
-                    <Status answer={answer} />
-                    {answer === "suggested" && notes[c.id] && <p className="order-last w-full leading-snug">“{notes[c.id]}”</p>}
-                    <Link href={declined ? "/casting" : `/offer/${c.id}`} className={`${textLink} inline-flex min-h-11 items-center`}>
-                      {declined ? "Pick someone else" : "See their offer"}
-                    </Link>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-
-          <section aria-labelledby="budget" className="mt-14 md:mt-20">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-              <h2 id="budget" className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">
-                {euro(spent)} of {euro(brief.budget)}
-              </h2>
-              <p className={left < 0 ? "font-semibold text-alert" : "text-soft"}>
-                {left < 0 ? `${euro(-left)} over budget` : left === 0 ? "All spent" : `${euro(left)} left to spend`}
-              </p>
-            </div>
-            <div className="mt-5 flex h-12 gap-[3px] overflow-hidden rounded-md bg-floor" aria-hidden="true">
-              {paid.map((p) => (
-                <div key={p.creator.id} style={{ background: paperOf(p.creator.id), width: `${(p.fee / Math.max(brief.budget, spent)) * 100}%` }} />
-              ))}
-            </div>
-            <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
-              {paid.map((p) => (
-                <li key={p.creator.id} className="flex items-center gap-2">
-                  <span className="size-3 rounded-sm" style={{ background: paperOf(p.creator.id) }} />
-                  {p.creator.name} {euro(p.fee)}
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <div className="mt-12 flex flex-wrap gap-3">
-            <button className={`${button.primary} max-md:w-full`} onClick={copy} aria-live="polite">
-              {copied || "Copy the plan"}
-            </button>
-            <button
-              className={`${button.quiet} max-md:w-full`}
-              onClick={() => {
-                store.reset();
-                router.push("/");
-              }}
-            >
-              Start a new brief
-            </button>
-          </div>
-        </div>
+        </section>
       )}
     </Shell>
   );
-}
-
-function Status({ answer }: { answer?: "accepted" | "declined" | "suggested" }) {
-  if (answer === "accepted") return <p className="inline-flex rounded-full bg-key px-3 py-1 font-semibold">Said yes</p>;
-  if (answer === "suggested") return <p className="inline-flex rounded-full bg-ink px-3 py-1 font-semibold text-white">Wants a change</p>;
-  if (answer === "declined") return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">Said no</p>;
-  return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">Waiting for an answer</p>;
 }

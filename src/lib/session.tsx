@@ -1,0 +1,95 @@
+"use client";
+
+// Who is signed in, for the browser. Asks /api/auth/me on load, then checks for new
+// notifications every few seconds while someone is signed in.
+import { usePathname, useRouter } from "next/navigation";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import type { Role, SessionUser } from "./types";
+
+const POLL_MS = 8000;
+
+type Session = {
+  /** undefined while loading, null when signed out. */
+  user: SessionUser | null | undefined;
+  unread: number;
+  refresh: () => Promise<void>;
+  setUser: (user: SessionUser | null) => void;
+};
+
+const Ctx = createContext<Session | null>(null);
+
+export function SessionProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<SessionUser | null | undefined>(undefined);
+  const [unread, setUnread] = useState(0);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const json = await res.json();
+      setUser(json.user ?? null);
+      setUnread(json.unread ?? 0);
+    } catch {
+      // Offline for a moment: keep what we had.
+      setUser((u) => (u === undefined ? null : u));
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loading the session once on mount
+    refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (!user) return;
+    const t = setInterval(refresh, POLL_MS);
+    const onFocus = () => refresh();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      clearInterval(t);
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [user, refresh]);
+
+  // Show the count in the tab title too, so a creator notices a new offer from another tab.
+  useEffect(() => {
+    const base = document.title.replace(/^\(\d+\) /, "");
+    document.title = unread > 0 ? `(${unread}) ${base}` : base;
+  }, [unread]);
+
+  const value = useMemo(() => ({ user, unread, refresh, setUser }), [user, unread, refresh]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSession(): Session {
+  const s = useContext(Ctx);
+  if (!s) throw new Error("useSession must be used inside SessionProvider");
+  return s;
+}
+
+export const homeFor = (user: SessionUser) => (user.role === "creator" && !user.listed ? "/profile" : "/dashboard");
+
+/** Who a page is for: one kind of account, any account, or everyone ("public", no login needed). */
+export type Access = Role | "any" | "public";
+
+/**
+ * Keeps a page to one kind of account ("any" lets both in). Sends signed-out visitors to the login page
+ * and the other kind of account to its own home. Returns the user once it's allowed.
+ */
+export function useRequireRole(role: Access): SessionUser | null {
+  const { user } = useSession();
+  const router = useRouter();
+  const pathname = usePathname();
+  useEffect(() => {
+    if (user === undefined || role === "public") return;
+    if (user === null) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    else if (role !== "any" && user.role !== role) router.replace(homeFor(user));
+  }, [user, role, router, pathname]);
+  return user && (role === "any" || role === "public" || user.role === role) ? user : null;
+}
+
+export async function getJson<T>(url: string): Promise<T> {
+  const res = await fetch(url, { cache: "no-store" });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error ?? "Something went wrong. Try again.");
+  return json as T;
+}

@@ -4,6 +4,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import type { Brief, Campaign, Creator, Match, Offer } from "./types";
+import type { Lang } from "./i18n";
 import { INTERESTS, PLATFORMS, VIBES } from "./vocab";
 import { parseBriefLocally } from "./parse-local";
 import { dateFrom, fallbackCampaign, fallbackOffer, launchStart, offerFee } from "./templates";
@@ -48,8 +49,10 @@ async function ask<S extends z.ZodType>(system: string, user: string, schema: S)
   return response.parsed_output ?? null;
 }
 
-const VOICE =
-  "You write for CREATORMATCH, an app that matches brands with creators. Write in plain, warm English for artists and musicians, not marketers. Short sentences. No jargon, no hype words, no emoji.";
+function voice(lang: Lang) {
+  const language = lang === "ro" ? "plain, warm Romanian (with proper diacritics)" : "plain, warm English";
+  return `You write for CREATORMATCH, an app that matches brands with creators. Write in ${language} for artists and musicians, not marketers. Short sentences. No jargon, no hype words, no emoji.`;
+}
 
 // ---------- 1. Read the brief ----------
 
@@ -67,12 +70,12 @@ const BriefSchema = z.object({
   creatorsWanted: z.number(),
 });
 
-export function readBrief(text: string) {
+export function readBrief(text: string, lang: Lang = "en") {
   return withFallback(
     "readBrief",
     async () => {
       const out = await ask(
-        `${VOICE}\nTurn a brand's description of its campaign into structured fields. Only use the allowed interest and vibe words; pick the closest ones. Budget is in euros (if missing, use 5000). If no age range is given, use 18 to 30. country is the country name in English, or null. creatorsWanted defaults to 3. summary is one sentence starting with the brand name, saying who they want to reach.`,
+        `${voice(lang)}\nTurn a brand's description of its campaign into structured fields. Only use the allowed interest and vibe words; pick the closest ones. Budget is in euros (if missing, use 5000). If no age range is given, use 18 to 30. country is the country name in English, or null. creatorsWanted defaults to 3. summary is one sentence starting with the brand name, saying who they want to reach.`,
         text,
         BriefSchema,
       );
@@ -92,7 +95,7 @@ const ReasonsSchema = z.object({
   ),
 });
 
-export function polishReasons(brief: Brief, matches: Match[]) {
+export function polishReasons(brief: Brief, matches: Match[], lang: Lang = "en") {
   return withFallback(
     "polishReasons",
     async () => {
@@ -109,7 +112,7 @@ export function polishReasons(brief: Brief, matches: Match[]) {
         draftReasons: m.reasons,
       }));
       const out = await ask(
-        `${VOICE}\nRewrite each creator's headline (max 6 words) and exactly 3 reasons (max 12 words each) so they sound human and specific. Use only facts given; never invent numbers, names or audiences. If the fit is below 55, explain plainly why they are not right for this brand. Keep every id.`,
+        `${voice(lang)}\nRewrite each creator's headline (max 6 words) and exactly 3 reasons (max 12 words each) so they sound human and specific. Use only facts given; never invent numbers, names or audiences. If the fit is below 55, explain plainly why they are not right for this brand. Keep every id.`,
         JSON.stringify({ brief: { product: brief.product, interests: brief.interests, vibe: brief.vibe }, creators: facts }),
         ReasonsSchema,
       );
@@ -128,13 +131,13 @@ export function polishReasons(brief: Brief, matches: Match[]) {
 
 const OfferSchema = z.object({ pitch: z.string(), ideas: z.array(z.string()) });
 
-export function writeOffer(brief: Brief, creator: Creator) {
+export function writeOffer(brief: Brief, creator: Creator, lang: Lang = "en") {
   const base = fallbackOffer(brief, creator);
   return withFallback<Offer>(
     "writeOffer",
     async () => {
       const out = await ask(
-        `${VOICE}\nWrite a brand's message to one creator, in a tone that fits the creator's own style. pitch: 2 to 3 sentences, addressed by first name, saying why their fans fit and that the creator keeps creative control. ideas: exactly 3 content ideas, max 14 words each, that this creator would actually make. Do not mention money.`,
+        `${voice(lang)}\nWrite a brand's message to one creator, in a tone that fits the creator's own style. pitch: 2 to 3 sentences, addressed by first name, saying why their fans fit and that the creator keeps creative control. ideas: exactly 3 content ideas, max 14 words each, that this creator would actually make. Do not mention money.`,
         JSON.stringify({ brief, creator }),
         OfferSchema,
       );
@@ -153,13 +156,13 @@ const CampaignSchema = z.object({
   pieces: z.array(z.object({ creatorId: z.string(), idea: z.string() })),
 });
 
-export function buildCampaign(brief: Brief, creators: Creator[]) {
+export function buildCampaign(brief: Brief, creators: Creator[], lang: Lang = "en") {
   const base = fallbackCampaign(brief, creators);
   return withFallback<Campaign>(
     "buildCampaign",
     async () => {
       const out = await ask(
-        `${VOICE}\nPlan one campaign that ties these creators together. title: 2 to 4 words, memorable. concept: 2 sentences about the shared idea. pieces: one per creator id, each idea max 14 words and in that creator's style.`,
+        `${voice(lang)}\nPlan one campaign that ties these creators together. title: 2 to 4 words, memorable. concept: 2 sentences about the shared idea. pieces: one per creator id, each idea max 14 words and in that creator's style.`,
         JSON.stringify({ brief, creators }),
         CampaignSchema,
       );
