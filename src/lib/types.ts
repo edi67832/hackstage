@@ -115,6 +115,8 @@ export type ArtistMeta = {
   localBuzz: string;
   /** Named scout representing this artist's team, if they headline shows */
   scoutName?: string;
+  scoutEmail?: string;
+  scoutPhone?: string;
   reviews: ArtistReview[];
 };
 
@@ -139,6 +141,8 @@ export type VerifiedArtistProfile = {
 export type ScoutSlot = {
   scoutName: string;
   scoutTeam: string;
+  scoutEmail: string;
+  scoutPhone: string;
   roleTitle: string;
   feeEur: number;
   setLength: string;
@@ -175,12 +179,23 @@ export type TicketOrder = {
   purchasedAt: string;
 };
 
-export type ScoutApplicationStatus = "offered" | "accepted" | "declined" | "suggested";
+export type ScoutApplicationStatus = "requested" | "accepted" | "declined" | "suggested";
 
 export type ScoutApplication = {
   eventId: string;
+  /** First convincing pitch sent to the scout alongside your public verified profile */
   pitch: string;
-  interviewAnswer: string;
+  /** Public artist stats attached automatically (never private credentials) */
+  attachedProfile: {
+    name: string;
+    handle: string;
+    specialization: string;
+    setup: string;
+    city: string;
+    spotifyListeners: number;
+    localBuzz: string;
+    demoTitle: string;
+  };
   fitScore: number;
   scoutVerdict: string;
   scoutNotes: string[];

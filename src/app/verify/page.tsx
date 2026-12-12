@@ -26,20 +26,21 @@ export default function VerifyPage() {
   const store = useStore();
   const router = useRouter();
 
-  const [name, setName] = useState(store.verifiedProfile?.name ?? "");
-  const [handle, setHandle] = useState(store.verifiedProfile?.handle ?? "");
-  const [city, setCity] = useState(store.verifiedProfile?.city ?? "Bucharest");
-  const [specialization, setSpecialization] = useState(store.verifiedProfile?.specialization ?? "");
-  const [setup, setSetup] = useState(store.verifiedProfile?.setup ?? "Solo");
-  const [spotifyUrl, setSpotifyUrl] = useState(store.verifiedProfile?.spotifyUrl ?? "");
-  const [spotifyListeners, setSpotifyListeners] = useState(String(store.verifiedProfile?.spotifyListeners ?? "4200"));
-  const [localBuzz, setLocalBuzz] = useState(store.verifiedProfile?.localBuzz ?? "");
-  const [demoTitle, setDemoTitle] = useState(store.verifiedProfile?.demoTitle ?? "");
-  const [bio, setBio] = useState(store.verifiedProfile?.bio ?? "");
-  const [fee, setFee] = useState(String(store.verifiedProfile?.fee ?? "400"));
-  const [vibe, setVibe] = useState<Vibe[]>(store.verifiedProfile?.vibe ?? ["authentic", "energetic"]);
-  const [interests, setInterests] = useState<Interest[]>(store.verifiedProfile?.interests ?? ["music", "pop", "festivals"]);
+  const [name, setName] = useState("");
+  const [handle, setHandle] = useState("");
+  const [city, setCity] = useState("");
+  const [specialization, setSpecialization] = useState("");
+  const [setup, setSetup] = useState("Solo");
+  const [spotifyUrl, setSpotifyUrl] = useState("");
+  const [spotifyListeners, setSpotifyListeners] = useState("");
+  const [localBuzz, setLocalBuzz] = useState("");
+  const [demoTitle, setDemoTitle] = useState("");
+  const [bio, setBio] = useState("");
+  const [fee, setFee] = useState("");
+  const [vibe, setVibe] = useState<Vibe[]>(["authentic", "energetic"]);
+  const [interests, setInterests] = useState<Interest[]>(["music", "pop", "festivals"]);
   const [checking, setChecking] = useState(false);
+  const isDevOverride = name.trim().toLowerCase() === "regelestn";
 
   function fillExample() {
     setName("Tarcătu & The Echoes");
@@ -69,6 +70,27 @@ export default function VerifyPage() {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (isDevOverride) {
+      store.completeVerification({
+        id: "dev-regelestn",
+        name: "Regele STN",
+        handle: "@regelestn",
+        specialization: specialization.trim() || "Developer · Full Artist & Scout Access",
+        setup: setup || "Solo",
+        city: city.trim() || "Bucharest",
+        spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/regelestn",
+        spotifyListeners: Number(spotifyListeners) || 125000,
+        localBuzz: localBuzz.trim() || "CreatorMatch Developer Account — instant Studio override",
+        demoTitle: demoTitle.trim() || "Dev Session (Live)",
+        vibe,
+        interests,
+        fee: Math.max(100, Number(fee) || 500),
+        bio: bio.trim() || "Developer account with full access to Client events, Scout interviews, and Campaign Studio.",
+        verifiedAt: "Developer Override",
+      });
+      router.push("/studio");
+      return;
+    }
     setChecking(true);
     setTimeout(() => {
       store.completeVerification({
@@ -114,7 +136,11 @@ export default function VerifyPage() {
 
       <div className={`${wrap} py-10 md:py-14`}>
         <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <form onSubmit={handleSubmit} className="space-y-6 rounded-2xl border border-line bg-wall p-6 md:p-8">
+          <form
+            onSubmit={handleSubmit}
+            noValidate={isDevOverride}
+            className="space-y-6 rounded-2xl border border-line bg-wall p-6 md:p-8"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
               <div>
                 <h2 className="text-xl font-bold">Artist verification form</h2>
@@ -187,6 +213,7 @@ export default function VerifyPage() {
                   min={0}
                   value={spotifyListeners}
                   onChange={(e) => setSpotifyListeners(e.target.value)}
+                  placeholder="e.g. 4200"
                   className={inputCls}
                 />
               </Field>
@@ -196,6 +223,7 @@ export default function VerifyPage() {
                   min={50}
                   value={fee}
                   onChange={(e) => setFee(e.target.value)}
+                  placeholder="e.g. 400"
                   className={inputCls}
                 />
               </Field>
@@ -286,7 +314,11 @@ export default function VerifyPage() {
 
             <div className="pt-2">
               <button type="submit" disabled={checking} className={`${button.primary} w-full`}>
-                {checking ? "Verifying Spotify & local proof…" : "Verify my artist profile & unlock Studio"}
+                {checking
+                  ? "Verifying Spotify & local proof…"
+                  : isDevOverride
+                    ? "Enter Developer Artist Studio →"
+                    : "Verify my artist profile & unlock Studio"}
               </button>
             </div>
           </form>

@@ -24,6 +24,8 @@ export const EVENTS: EventItem[] = [
     scoutSlot: {
       scoutName: "Andrei Vasile",
       scoutTeam: "David Radu's Touring Team",
+      scoutEmail: "andrei.vasile@creatormatch.demo",
+      scoutPhone: "+40 721 000 104",
       roleTitle: "Opening Act (40-min warm-up set)",
       feeEur: 450,
       setLength: "40 minutes (21:00 – 21:40)",
@@ -58,6 +60,8 @@ export const EVENTS: EventItem[] = [
     scoutSlot: {
       scoutName: "Elena Muresan",
       scoutTeam: "Bianca Neagu Management",
+      scoutEmail: "elena.muresan@creatormatch.demo",
+      scoutPhone: "+40 744 000 218",
       roleTitle: "Opening Act & Final Encore Collab",
       feeEur: 400,
       setLength: "30 minutes (19:30 – 20:00) + 1 duet song",
@@ -92,6 +96,8 @@ export const EVENTS: EventItem[] = [
     scoutSlot: {
       scoutName: "Radu Petrescu",
       scoutTeam: "Valul Nou / Vlad Munteanu Camp",
+      scoutEmail: "radu.petrescu@creatormatch.demo",
+      scoutPhone: "+40 733 000 309",
       roleTitle: "Main-Stage Opening Act + Backstage Cypher",
       feeEur: 550,
       setLength: "30 minutes (20:45 – 21:15)",
@@ -126,6 +132,8 @@ export const EVENTS: EventItem[] = [
     scoutSlot: {
       scoutName: "Sorina Popa",
       scoutTeam: "Form Stage Scouts",
+      scoutEmail: "sorina.popa@creatormatch.demo",
+      scoutPhone: "+40 755 000 412",
       roleTitle: "Opening Live Set (Cluj Showcase)",
       feeEur: 380,
       setLength: "35 minutes (20:15 – 20:50)",

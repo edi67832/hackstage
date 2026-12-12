@@ -178,7 +178,7 @@ export function EventsCatalog() {
                     </p>
                     {isArtist ? (
                       <Link href={`/studio?event=${ev.id}`} className={`${textLink} mt-1 inline-block text-xs`}>
-                        Interview with scout in Artist Studio →
+                        Send pitch to scout in Artist Studio →
                       </Link>
                     ) : (
                       <Link href="/verify" className={`${textLink} mt-1 inline-block text-xs`}>

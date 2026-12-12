@@ -12,6 +12,8 @@ const META: Record<string, ArtistMeta> = {
     spotifyListeners: 48500,
     localBuzz: "Sold out 3 warehouse nights in Bucharest & Control Club resident",
     scoutName: "Andrei Vasile",
+    scoutEmail: "andrei.vasile@creatormatch.demo",
+    scoutPhone: "+40 721 000 104",
     reviews: [
       { id: "r1", author: "Mara Ionescu", role: "Verified fan", rating: 5, text: "The transition into the second hour had the whole hall jumping. Insane sound control.", date: "Nov 2026" },
       { id: "r2", author: "Control Club Booking", role: "Venue partner", rating: 5, text: "Zero ego, arrives early for soundcheck, brings a loyal crowd every single time.", date: "Oct 2026" },
@@ -26,6 +28,8 @@ const META: Record<string, ArtistMeta> = {
     spotifyListeners: 31200,
     localBuzz: "Known across Bucharest high schools & Expirat Friday acoustic sessions",
     scoutName: "Elena Muresan",
+    scoutEmail: "elena.muresan@creatormatch.demo",
+    scoutPhone: "+40 744 000 218",
     reviews: [
       { id: "r3", author: "Stefan D.", role: "Verified fan", rating: 5, text: "Her live guitar tone is even warmer than on Spotify. Everyone sang the chorus back.", date: "Nov 2026" },
       { id: "r4", author: "Expirat Halele Carol", role: "Venue partner", rating: 5, text: "Holds a room of 400 people completely quiet with just one guitar and a loop pedal.", date: "Oct 2026" },
@@ -40,6 +44,8 @@ const META: Record<string, ArtistMeta> = {
     spotifyListeners: 89400,
     localBuzz: "Constanta beachfront cyphers & 200k streams on 'Valul Nou'",
     scoutName: "Radu Petrescu",
+    scoutEmail: "radu.petrescu@creatormatch.demo",
+    scoutPhone: "+40 733 000 309",
     reviews: [
       { id: "r5", author: "Cristi M.", role: "Verified fan", rating: 5, text: "The 4-piece setup with a live drummer makes his tracks hit ten times harder live.", date: "Nov 2026" },
       { id: "r6", author: "Arenele Romane Team", role: "Event organizer", rating: 4.8, text: "Always brings an opening act from the local scene and genuinely shares the spotlight.", date: "Sep 2026" },
@@ -53,6 +59,9 @@ const META: Record<string, ArtistMeta> = {
     reviewCount: 19,
     spotifyListeners: 14800,
     localBuzz: "Bucharest conservatory & underground art-space regular",
+    scoutName: "Matei Dragan",
+    scoutEmail: "matei.dragan@creatormatch.demo",
+    scoutPhone: "+40 722 000 519",
     reviews: [
       { id: "r7", author: "Ioana P.", role: "Verified fan", rating: 5, text: "Warmup set felt like a film soundtrack. Perfect opener before a main electronic act.", date: "Nov 2026" },
     ],
@@ -66,6 +75,8 @@ const META: Record<string, ArtistMeta> = {
     spotifyListeners: 9200,
     localBuzz: "Choreographed 6 viral Bucharest music videos & festival flashmobs",
     scoutName: "Sorina Popa",
+    scoutEmail: "sorina.popa@creatormatch.demo",
+    scoutPhone: "+40 755 000 412",
     reviews: [
       { id: "r8", author: "Nora V.", role: "Verified fan", rating: 5, text: "Their 4-person stage routine turned a regular pop concert into a full arena show.", date: "Nov 2026" },
     ],
@@ -123,6 +134,9 @@ const META: Record<string, ArtistMeta> = {
     reviewCount: 31,
     spotifyListeners: 6400,
     localBuzz: "Everyone at West University Timisoara knows her Friday dorm sessions",
+    scoutName: "Ioana Stan",
+    scoutEmail: "ioana.stan@creatormatch.demo",
+    scoutPhone: "+40 766 000 627",
     reviews: [
       { id: "r13", author: "Alina T.", role: "Verified fan", rating: 5, text: "Super relatable on stage, makes a 500-person crowd feel like a living room.", date: "Nov 2026" },
     ],

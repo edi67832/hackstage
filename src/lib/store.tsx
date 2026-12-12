@@ -73,6 +73,7 @@ type Store = State & {
   reset: () => void;
   buyTickets: (eventId: string, quantity: number, priceEur: number) => TicketOrder;
   completeVerification: (profile: VerifiedArtistProfile) => void;
+  logoutArtist: () => void;
   setAccountRole: (role: AccountRole) => void;
   saveScoutApplication: (app: ScoutApplication) => void;
   respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => void;
@@ -124,6 +125,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ...s,
       verifiedProfile: profile,
       accountRole: "artist",
+    }));
+  }, []);
+
+  const logoutArtist = useCallback(() => {
+    setState((s) => ({
+      ...s,
+      accountRole: "client",
+      verifiedProfile: null,
+      scoutApplications: {},
+      acceptedOpeningActs: {},
     }));
   }, []);
 
@@ -179,11 +190,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       reset,
       buyTickets,
       completeVerification,
+      logoutArtist,
       setAccountRole,
       saveScoutApplication,
       respondToScoutOffer,
     }),
-    [state, ready, update, reset, buyTickets, completeVerification, setAccountRole, saveScoutApplication, respondToScoutOffer],
+    [
+      state,
+      ready,
+      update,
+      reset,
+      buyTickets,
+      completeVerification,
+      logoutArtist,
+      setAccountRole,
+      saveScoutApplication,
+      respondToScoutOffer,
+    ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

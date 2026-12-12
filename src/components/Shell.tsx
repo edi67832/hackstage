@@ -4,12 +4,13 @@
 // - Client side (default for everyone): Events, Artists, and Get Verified.
 // - Verified Artist side: keeps full Client access + unlocks the separate Studio (Business) tab.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { CheckIcon, Wordmark, wrap } from "./ui";
 
-export type Step = "events" | "artists" | "verify" | "studio" | "brief" | "casting" | "campaign";
+export type Step = "events" | "artists" | "verify" | "studio" | "requests" | "brief" | "casting" | "campaign";
 
-const STUDIO_STEPS: Step[] = ["studio", "brief", "casting", "campaign"];
+const STUDIO_STEPS: Step[] = ["studio", "requests", "brief", "casting", "campaign"];
 
 const ICONS = {
   events: <path d="M4 7h16v12H4zM8 3v4M16 3v4M4 11h16" />,
@@ -19,9 +20,17 @@ const ICONS = {
 } as const;
 
 export function Shell({ current, children }: { current: Step; children: React.ReactNode }) {
-  const { accountRole, verifiedProfile, brief, picked, tickets, setAccountRole } = useStore();
+  const router = useRouter();
+  const { accountRole, verifiedProfile, brief, picked, tickets, scoutApplications, setAccountRole, logoutArtist } =
+    useStore();
   const isArtist = accountRole === "artist" && Boolean(verifiedProfile);
   const inStudio = STUDIO_STEPS.includes(current);
+  const requestCount = Object.keys(scoutApplications).length;
+
+  function handleLogout() {
+    logoutArtist();
+    if (inStudio) router.push("/");
+  }
 
   const topNav = isArtist
     ? [
@@ -36,7 +45,13 @@ export function Shell({ current, children }: { current: Step; children: React.Re
       ];
 
   const studioTabs = [
-    { id: "studio" as const, label: "Scout & Opening Acts", href: "/studio", ready: true },
+    { id: "studio" as const, label: "Scouts & Opening Acts", href: "/studio", ready: true },
+    {
+      id: "requests" as const,
+      label: requestCount > 0 ? `Messages & Requests (${requestCount})` : "Messages & Requests",
+      href: "/studio/requests",
+      ready: true,
+    },
     { id: "brief" as const, label: "Campaign Brief", href: "/studio/brief", ready: true },
     { id: "casting" as const, label: "Casting", href: "/casting", ready: Boolean(brief) },
     { id: "campaign" as const, label: "Campaign", href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
@@ -90,16 +105,32 @@ export function Shell({ current, children }: { current: Step; children: React.Re
                 >
                   Client view
                 </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-full border border-ink/20 px-2.5 py-1 text-xs font-semibold text-soft hover:border-alert hover:text-alert"
+                >
+                  Log out
+                </button>
               </div>
             ) : verifiedProfile ? (
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-floor px-3 py-1.5 text-xs font-semibold text-soft">Client view</span>
+                <span className="hidden rounded-full bg-floor px-3 py-1.5 text-xs font-semibold text-soft sm:inline">
+                  Client view
+                </span>
                 <button
                   type="button"
                   onClick={() => setAccountRole("artist")}
                   className="rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#52203f]"
                 >
                   Artist Studio
+                </button>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="rounded-full border border-ink/20 px-2.5 py-1 text-xs font-semibold text-soft hover:border-alert hover:text-alert"
+                >
+                  Log out
                 </button>
               </div>
             ) : (
