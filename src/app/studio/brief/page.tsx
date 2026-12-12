@@ -7,7 +7,7 @@ import { GroupShot } from "@/components/GroupShot";
 import { Figure, paperOf } from "@/components/Portrait";
 import { PublicAnnouncementBoard } from "@/components/PublicAnnouncementBoard";
 import { Shell } from "@/components/Shell";
-import { wrap } from "@/components/ui";
+import { SplitHeadline, wrap } from "@/components/ui";
 import { CREATORS } from "@/data/creators";
 import { PAPERS } from "@/data/looks";
 import { formatFollowers } from "@/lib/format";
@@ -38,8 +38,8 @@ export default function BriefPage() {
         <div className="roll" />
         <div className={`${wrap} relative z-10 grid items-start gap-8 pt-9 md:pt-12 lg:grid-cols-[1.15fr_1fr] lg:gap-14`}>
           <div>
-            <h1 className="display text-[clamp(3.9rem,8.6vw,8.2rem)]">{copy.heroTitle}</h1>
-            <p className="mt-6 max-w-[44ch] leading-relaxed md:mt-9 md:text-lg">{copy.heroBody}</p>
+            <SplitHeadline text={copy.heroTitle} className="text-[clamp(3.9rem,8.6vw,8.2rem)]" />
+            <p className="mt-6 max-w-[44ch] font-medium leading-relaxed text-ink/85 md:mt-9 md:text-lg">{copy.heroBody}</p>
             {/* On phones the cast stands right behind the form, so people are the first thing you see. */}
             <GroupShot ids={CAST_PHONE} className="-mx-5 -mb-8 pt-4 md:hidden" />
           </div>

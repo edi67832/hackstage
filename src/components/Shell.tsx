@@ -104,19 +104,24 @@ export function Shell({ current, role = "business", children }: { current: Step;
 
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className="shrink-0">
+      <header className="sticky top-0 z-20 shrink-0 border-b border-line/80 bg-wall/90 backdrop-blur-md">
         {session?.isDeveloper && <DevModeBar currentView={session.devView ?? "developer"} />}
-        <div className={`${wrap} flex h-16 items-center justify-between gap-4 md:h-20`}>
+        <div className={`${wrap} flex h-16 items-center justify-between gap-4 md:h-[4.25rem]`}>
           <Wordmark />
-          <nav aria-label={copy.mainLabel} className="hidden gap-5 md:flex lg:gap-8">
+          <nav aria-label={copy.mainLabel} className="hidden gap-5 md:flex lg:gap-7">
             {tabs.map((tab) => (
-              <TextTab key={tab.id} tab={tab} active={tab.active} className="border-b-[3px] border-transparent py-1 aria-[current=page]:border-ink" />
+              <TextTab
+                key={tab.id}
+                tab={tab}
+                active={tab.active}
+                className="border-b-2 border-transparent py-1.5 text-sm aria-[current=page]:border-ink"
+              />
             ))}
           </nav>
           <Account user={session} onProfile={current === "profile"} />
         </div>
         {subTabs.length > 0 && (
-          <nav aria-label={copy.stepsLabel} className="bg-floor">
+          <nav aria-label={copy.stepsLabel} className="border-t border-line/70 bg-floor/80">
             <div className={`${wrap} flex gap-6 overflow-x-auto`}>
               {subTabs.map((tab) => (
                 <TextTab
@@ -124,7 +129,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
                   tab={tab}
                   active={tab.id === current}
                   quietBadge={tab.id === "requests"}
-                  className="min-h-11 shrink-0 text-sm aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+                  className="min-h-10 shrink-0 text-xs uppercase tracking-wider aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-ink aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
                 />
               ))}
             </div>
@@ -136,7 +141,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
 
       <nav
         aria-label={copy.mainLabel}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
       >
         <div className={`grid h-16 ${COLUMNS[tabs.length] ?? "grid-cols-5"}`}>
           {tabs.map((tab) => {
@@ -176,11 +181,11 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
 
   async function select(mode: DevView) {
     if (mode === currentView) return;
-    if (mode === "developer" || mode === "creator") {
-      if (!store.verifiedProfile) store.completeVerification(DEV_PROFILE);
-    }
     const updated = await switchDevMode(mode);
     if (!updated) return;
+    if ((mode === "developer" || mode === "creator") && !store.verifiedProfile) {
+      await store.completeVerification(DEV_PROFILE).catch(() => undefined);
+    }
     if (mode === "developer") router.push("/dev");
     else if (mode === "business") router.push("/studio/brief");
     else if (mode === "creator") router.push("/creators");
