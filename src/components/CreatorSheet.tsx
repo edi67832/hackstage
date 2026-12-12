@@ -12,8 +12,9 @@ import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import type { Match } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
-import { Figure, paperOf } from "./Portrait";
+import { Figure } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button } from "./ui";
+import { useLooks } from "@/lib/looks";
 
 const PART_KEYS = ["audience", "content", "engagement", "budget", "brand"] as const;
 
@@ -30,6 +31,7 @@ export function CreatorSheet({
   onPick: () => void;
   onClose: () => void;
 }) {
+  const { paperOf } = useLooks();
   const { tr, say } = usePhrases();
   const { lang } = useStore();
   const copy = t(lang).sheet;

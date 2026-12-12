@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { LanguageSelect } from "@/components/LanguageSelect";
-import { Figure, paperOf } from "@/components/Portrait";
+import { Figure } from "@/components/Portrait";
 import { button, textLink } from "@/components/ui";
 import { euro, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -15,8 +15,10 @@ import { getJson, useRequireRole, useSession } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import type { Creator, OfferStatus, Platform, SentOffer } from "@/lib/types";
 import { PLATFORMS, PLATFORM_LABEL } from "@/lib/vocab";
+import { useLooks } from "@/lib/looks";
 
 export function OfferScreen() {
+  const { paperOf } = useLooks();
   const { say, day } = usePhrases();
   const { id } = useParams<{ id: string }>();
   const user = useRequireRole("creator");

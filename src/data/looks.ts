@@ -11,46 +11,33 @@ export const PAPERS = {
 } as const;
 export type Paper = keyof typeof PAPERS;
 
-export type Hair =
-  | "crop"
-  | "quiff"
-  | "curls"
-  | "afro"
-  | "long"
-  | "wavy"
-  | "bob"
-  | "bun"
-  | "pony"
-  | "braids"
-  | "buzz"
-  | "mullet"
-  | "shag"
-  | "bald";
-export type Top = "tee" | "stripes" | "roll" | "hoodie" | "collar" | "blazer" | "tank" | "dungarees";
-export type Mouth = "smile" | "grin" | "closed" | "smirk" | "open";
-export type Eyes = "open" | "happy" | "side" | "low";
-export type Extra =
-  | "headphones"
-  | "neckphones"
-  | "headset"
-  | "glasses"
-  | "shades"
-  | "hoops"
-  | "drops"
-  | "beanie"
-  | "cap"
-  | "bucket"
-  | "beard"
-  | "moustache"
-  | "stubble"
-  | "freckles"
-  | "blushed"
-  | "camera"
-  | "mic"
-  | "board"
-  | "flower"
-  | "chain"
-  | "towel";
+/** Every part the drawing code knows. The character editor offers all of them, in this order. */
+export const HAIRS = ["crop", "quiff", "curls", "afro", "long", "wavy", "bob", "bun", "pony", "braids", "shag", "mullet", "buzz", "bald"] as const;
+export const TOPS = ["tee", "stripes", "roll", "hoodie", "collar", "blazer", "tank", "dungarees", "varsity", "floral", "sequins"] as const;
+export const MOUTHS = ["smile", "grin", "closed", "smirk", "open"] as const;
+export const EYES = ["open", "happy", "side", "low"] as const;
+export const FACES = ["oval", "square", "round"] as const;
+export const TILTS = [-6, -3, 0, 3, 6] as const;
+
+/** Things worn or held, one per place, so a beanie never lands on top of a bucket hat. */
+export const SLOTS = {
+  facialHair: ["stubble", "moustache", "beard"],
+  head: ["beanie", "cap", "bucket", "headscarf", "flower"],
+  eyewear: ["glasses", "shades"],
+  ears: ["hoops", "drops", "headphones", "headset"],
+  neck: ["chain", "neckphones", "camera", "towel"],
+  carry: ["mic", "guitar", "board"],
+} as const;
+export type Slot = keyof typeof SLOTS;
+/** These two can be mixed with anything. */
+export const CHEEKS = ["freckles", "blushed"] as const;
+
+export type Hair = (typeof HAIRS)[number];
+export type Top = (typeof TOPS)[number];
+export type Mouth = (typeof MOUTHS)[number];
+export type Eyes = (typeof EYES)[number];
+export type Extra = (typeof SLOTS)[Slot][number] | (typeof CHEEKS)[number];
+export const EXTRAS: readonly Extra[] = [...Object.values(SLOTS).flat(), ...CHEEKS];
 
 export type Look = {
   paper: Paper;
@@ -63,7 +50,7 @@ export type Look = {
   mouth: Mouth;
   eyes: Eyes;
   lip?: string;
-  face?: "oval" | "square" | "round";
+  face?: (typeof FACES)[number];
   /** Head tilt in degrees. */
   tilt?: number;
   extras?: Extra[];
@@ -90,8 +77,16 @@ const PINE = "#1f5c4d";
 const SUN = "#ffcf4a";
 const PINK = "#f28bb0";
 
+/** Colours the character editor offers. */
+export const SWATCHES = {
+  skin: ["#fbe3d3", FAIR, PEACH, TAN, OLIVE, BROWN, "#7a4830", "#57321f"],
+  hair: [BLACK, DARK, CHESTNUT, COPPER, BLOND, "#d8d0da", "#d1352f", "#ee6fa5", "#6a45bd", "#2f7fd4"],
+  lip: ["#b5443f", TOMATO, "#a81f3c", "#d9637c", "#8a4a3c", PLUM],
+  cloth: [WHITE, SUN, TOMATO, PINK, COBALT, "#86a9d8", PINE, "#6d3a24", PLUM],
+} as const;
+
 /**
- * The look for any creator id. The 20 demo creators have hand-made looks below;
+ * The look a creator starts with, before they change it in the character editor (see lib/looks.tsx). The 20 demo creators have hand-made looks below;
  * creators who sign up get one put together from their id, so it never changes.
  */
 export function lookOf(id: string): Look {
@@ -118,6 +113,39 @@ export function lookOf(id: string): Look {
     extras: [pick<Extra>(["glasses", "hoops", "blushed", "freckles", "stubble", "drops", "headphones"])],
     extraColor: pick([PLUM, SUN, TOMATO, COBALT]),
   };
+}
+
+/** The same character wearing something else in one place, or nothing there. */
+export function wear(look: Look, slot: Slot, item: Extra | null): Look {
+  const others = (look.extras ?? []).filter((e) => !(SLOTS[slot] as readonly Extra[]).includes(e));
+  return { ...look, extras: item ? [...others, item] : others };
+}
+
+/** A whole new character. Keeps the skin tone, which is about the person and not the outfit. */
+export function surprise(from: Look): Look {
+  const any = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)];
+  const topColor = any(SWATCHES.cloth);
+  let look: Look = {
+    paper: any(Object.keys(PAPERS) as Paper[]),
+    skin: from.skin,
+    hair: any(HAIRS),
+    hairColor: any(SWATCHES.hair),
+    top: any(TOPS),
+    topColor,
+    topAccent: any(SWATCHES.cloth.filter((c) => c !== topColor)),
+    mouth: any(MOUTHS),
+    eyes: any(EYES),
+    lip: from.lip,
+    face: from.face,
+    tilt: any(TILTS),
+    extras: (from.extras ?? []).filter((e) => e === "freckles" || (SLOTS.facialHair as readonly Extra[]).includes(e)),
+    extraColor: any(SWATCHES.cloth.filter((c) => c !== topColor)),
+  };
+  // Two things at most, or the character disappears under them. Headscarves are left for people to choose.
+  for (const slot of (["head", "eyewear", "ears", "neck", "carry"] as Slot[]).sort(() => Math.random() - 0.5).slice(0, 2)) {
+    look = wear(look, slot, any((SLOTS[slot] as readonly Extra[]).filter((e) => e !== "headscarf")));
+  }
+  return look;
 }
 
 export const LOOKS: Record<string, Look> = {

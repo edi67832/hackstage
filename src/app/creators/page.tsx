@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArtistProfileSheet } from "@/components/ArtistProfileSheet";
-import { Figure, paperOf } from "@/components/Portrait";
+import { Figure } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
 import { StarRating, VerifiedBadge, button, wrap } from "@/components/ui";
 import { getArtistMeta } from "@/data/artists-meta";
@@ -14,8 +14,10 @@ import { formatFollowers } from "@/lib/format";
 import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { Creator } from "@/lib/types";
+import { useLooks } from "@/lib/looks";
 
 export default function CreatorsPage() {
+  const { paperOf } = useLooks();
   const { tr, say } = usePhrases();
   const { verifiedProfile } = useStore();
   const [query, setQuery] = useState("");

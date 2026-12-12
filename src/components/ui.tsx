@@ -1,6 +1,7 @@
 // Shared UI primitives — Editorial geometry (Glacier Blue + Deep Alpine Navy + Brushed Champagne Gold).
 import Link from "next/link";
-import { Figure, paperOf } from "./Portrait";
+import { Figure } from "./Portrait";
+import { useLooks } from "@/lib/looks";
 
 const base =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-center text-sm font-bold tracking-[-0.01em] transition-[background-color,border-color,box-shadow,transform] active:scale-[0.985] disabled:opacity-45 disabled:active:scale-100";
@@ -41,6 +42,7 @@ export function SplitHeadline({ text, className = "" }: { text: string; classNam
 
 /** Small square portrait on its backdrop paper. */
 export function Thumb({ id, className = "size-12" }: { id: string; className?: string }) {
+  const { paperOf } = useLooks();
   return (
     <span className={`relative block shrink-0 overflow-hidden rounded-lg ring-1 ring-ink/10 ${className}`} style={{ background: paperOf(id) }}>
       <Figure id={id} className="absolute -top-[6%] left-1/2 w-[150%] max-w-none -translate-x-1/2" />

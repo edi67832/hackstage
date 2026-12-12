@@ -4,7 +4,7 @@
 // Below, one real comparison that shows why fit beats follower count.
 import { BriefDesk } from "@/components/BriefDesk";
 import { GroupShot } from "@/components/GroupShot";
-import { Figure, paperOf } from "@/components/Portrait";
+import { Figure } from "@/components/Portrait";
 import { PublicAnnouncementBoard } from "@/components/PublicAnnouncementBoard";
 import { Shell } from "@/components/Shell";
 import { SplitHeadline, wrap } from "@/components/ui";
@@ -17,6 +17,7 @@ import { usePhrases } from "@/lib/phrases";
 import { WEIGHTS, matchCreators } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import type { Match } from "@/lib/types";
+import { useLooks } from "@/lib/looks";
 
 const CAST = ["cosmin-barbu", "daria-popescu", "david-radu", "ilinca-dobre", "tudor-marin", "bianca-neagu", "paul-nistor"];
 const CAST_PHONE = ["daria-popescu", "david-radu", "ilinca-dobre", "bianca-neagu"];
@@ -93,6 +94,7 @@ export default function BriefPage() {
 }
 
 function Contender({ match, lang, wins = false }: { match: Match; lang: Lang; wins?: boolean }) {
+  const { paperOf } = useLooks();
   const { say } = usePhrases();
   const c = match.creator;
   const copy = t(lang).home;

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LooksProvider } from "@/lib/looks";
 import { SessionProvider } from "@/lib/session";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
@@ -19,7 +20,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full">
       <body className="min-h-full">
         <SessionProvider>
-          <StoreProvider>{children}</StoreProvider>
+          <LooksProvider>
+            <StoreProvider>{children}</StoreProvider>
+          </LooksProvider>
         </SessionProvider>
       </body>
     </html>

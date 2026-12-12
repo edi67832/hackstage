@@ -41,6 +41,7 @@ create table if not exists public.creators (
   vibe jsonb not null default '[]'::jsonb,
   fee integer not null default 0,
   bio text not null default '',
+  -- The character the creator made in the editor, as JSON (see src/data/looks.ts). Null: the one they started with.
   photo text
 );
 create index if not exists creators_listed_idx on public.creators(listed);
