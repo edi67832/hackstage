@@ -1,12 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Darker_Grotesque, Hanken_Grotesk } from "next/font/google";
+import { Anybody, Hanken_Grotesk } from "next/font/google";
+import { LooksProvider } from "@/lib/looks";
 import { SessionProvider } from "@/lib/session";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
-const casting = Darker_Grotesque({
+// The display face has a width axis. Names get wider the better they fit (see .by-fit in globals.css).
+const casting = Anybody({
   variable: "--font-casting",
   subsets: ["latin", "latin-ext"],
+  axes: ["wdth"],
 });
 
 const text = Hanken_Grotesk({
@@ -15,7 +18,7 @@ const text = Hanken_Grotesk({
 });
 
 export const metadata: Metadata = {
-  title: "CREATORMATCH",
+  title: "CreatorMatch: cast creators by fit",
   description: "Stop choosing creators by followers. Start choosing them by fit.",
 };
 
@@ -30,7 +33,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${casting.variable} ${text.variable} h-full`}>
       <body className="min-h-full">
         <SessionProvider>
-          <StoreProvider>{children}</StoreProvider>
+          <LooksProvider>
+            <StoreProvider>{children}</StoreProvider>
+          </LooksProvider>
         </SessionProvider>
       </body>
     </html>

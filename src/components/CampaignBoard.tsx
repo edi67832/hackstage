@@ -6,13 +6,13 @@ import Link from "next/link";
 import { useState } from "react";
 import { euro } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { useLooks } from "@/lib/looks";
 import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { Brief, Campaign, Creator, OfferStatus, Post } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
 import { GroupShot } from "./GroupShot";
-import { paperOf } from "./Portrait";
-import { Thumb, textLink, wrap } from "./ui";
+import { CheckIcon, Thumb, textLink, wrap } from "./ui";
 
 // Literal class names, so Tailwind can see them.
 const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3", "md:grid-cols-4", "md:grid-cols-5"];
@@ -28,6 +28,7 @@ export function CampaignBoard({
   intro,
   actions,
   changeCast = false,
+  headAction,
 }: {
   brief: Brief;
   campaign: Campaign;
@@ -38,7 +39,10 @@ export function CampaignBoard({
   intro?: React.ReactNode;
   actions?: (copy: () => Promise<void>, copied: string) => React.ReactNode;
   changeCast?: boolean;
+  /** The main action, also at the top so it shows without scrolling. */
+  headAction?: React.ReactNode;
 }) {
+  const { paperOf } = useLooks();
   const { say, day } = usePhrases();
   const { lang } = useStore();
   const text = t(lang).campaign;
@@ -73,13 +77,13 @@ export function CampaignBoard({
 
   return (
     <>
-      <section className="overflow-hidden" style={{ background: paper, ["--paper" as string]: paper }}>
-        <div className="roll" />
-        <div className={`${wrap} grid items-end gap-x-10 pt-9 md:pt-14 lg:min-h-[34rem] lg:grid-cols-2`}>
-          <div className="self-center lg:pb-14">
+      <section className="overflow-hidden" style={{ background: paper }}>
+        <div className={`${wrap} grid items-end gap-x-10 pt-9 md:pt-12 lg:min-h-[30rem] lg:grid-cols-2`}>
+          <div className="self-center lg:pb-12">
             {intro}
-            <h1 className="display text-[clamp(4.6rem,9.5vw,9rem)]">{say(campaign.title)}</h1>
-            <p className="mt-6 max-w-[46ch] text-lg leading-relaxed md:mt-8">{say(campaign.concept)}</p>
+            <h1 className="display t1">{say(campaign.title)}</h1>
+            <p className="mt-5 max-w-[46ch] text-lg leading-relaxed md:mt-6">{say(campaign.concept)}</p>
+            {headAction && <div className="mt-7">{headAction}</div>}
           </div>
           <GroupShot
             ids={inShot}
@@ -91,7 +95,7 @@ export function CampaignBoard({
 
       <div className={`${wrap} py-12 md:py-20`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">{text.whoPostsWhat}</h2>
+          <h2 className="display t2">{text.whoPostsWhat}</h2>
           {changeCast && (
             <Link href="/casting" className={`${textLink} inline-flex min-h-11 items-center`}>
               {text.changeCast}
@@ -106,24 +110,24 @@ export function CampaignBoard({
             const answer = answers?.[c.id];
             const out = declined(c.id);
             return (
-              <li key={piece.creatorId} className="flex flex-col border-t-2 border-ink pt-4">
+              <li key={piece.creatorId} className="flex flex-col border-t-[1.5px] border-ink pt-4">
                 <div className={out ? "opacity-50" : ""}>
                   <div className="flex items-start justify-between gap-3">
-                    <p className={`display text-5xl ${out ? "line-through" : ""}`}>{day(piece.date)}</p>
+                    <p className={`display t2 whitespace-nowrap ${out ? "line-through" : ""}`}>{day(piece.date)}</p>
                     <Thumb id={c.id} className="size-14" />
                   </div>
                   <h3 className="mt-3 text-lg font-bold">{c.name}</h3>
                   <p className="mt-1 leading-relaxed">{say(piece.idea)}</p>
-                  <p className="mt-2 text-sm text-soft">
+                  <p className="mt-2 text-soft">
                     {say(piece.format)}, {euro(fees[c.id] ?? 0)}
                   </p>
                 </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
                   <Status status={answers ? (answer?.post ? "posted" : (answer?.status ?? "pending")) : undefined} />
                   {answer?.status === "suggested" && answer.note && <p className="w-full leading-snug">“{answer.note}”</p>}
                   {answer?.post && (
                     <p className="w-full leading-snug">
-                      {text.viewsOn(answer.post.views.toLocaleString("en-GB"), PLATFORM_LABEL[answer.post.platform])} ·{" "}
+                      {text.viewsOn(answer.post.views.toLocaleString("en-GB"), PLATFORM_LABEL[answer.post.platform])}.{" "}
                       <a href={answer.post.url} target="_blank" rel="noopener noreferrer" className={textLink}>
                         {text.openPost}
                       </a>
@@ -137,22 +141,22 @@ export function CampaignBoard({
 
         <section aria-labelledby="budget" className="mt-14 md:mt-20">
           <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <h2 id="budget" className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">
+            <h2 id="budget" className="display t2">
               {text.ofBudget(euro(spent), euro(brief.budget))}
             </h2>
             <p className={left < 0 ? "font-semibold text-alert" : "text-soft"}>
               {left < 0 ? text.overBudget(euro(-left)) : left === 0 ? text.allSpent : text.leftToSpend(euro(left))}
             </p>
           </div>
-          <div className="mt-5 flex h-12 gap-[3px] overflow-hidden rounded-md bg-floor" aria-hidden="true">
+          <div className="mt-5 flex h-14 border-[1.5px] border-ink bg-wall" aria-hidden="true">
             {paid.map((p) => (
-              <div key={p.creator.id} style={{ background: paperOf(p.creator.id), width: `${(p.fee / Math.max(brief.budget, spent)) * 100}%` }} />
+              <div key={p.creator.id} className="border-r-[1.5px] border-ink last:border-r-0" style={{ background: paperOf(p.creator.id), width: `${(p.fee / Math.max(brief.budget, spent)) * 100}%` }} />
             ))}
           </div>
-          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5 text-sm">
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
             {paid.map((p) => (
               <li key={p.creator.id} className="flex items-center gap-2">
-                <span className="size-3 rounded-sm" style={{ background: paperOf(p.creator.id) }} />
+                <span className="size-3.5 border-[1.5px] border-ink" style={{ background: paperOf(p.creator.id) }} />
                 {p.creator.name} {euro(p.fee)}
               </li>
             ))}
@@ -165,13 +169,22 @@ export function CampaignBoard({
   );
 }
 
-export function Status({ status }: { status?: OfferStatus | "posted" }) {
+/** Where an offer stands. Green is a yes; everything else stays quiet. */
+/** mine: the creator is looking at their own answer. */
+export function Status({ status, mine = false }: { status?: OfferStatus | "posted"; mine?: boolean }) {
   const { lang } = useStore();
   const text = t(lang).campaign;
-  if (status === "posted") return <p className="inline-flex rounded-full bg-key px-3 py-1 font-semibold">{text.statusPosted}</p>;
-  if (status === "accepted") return <p className="inline-flex rounded-full bg-key px-3 py-1 font-semibold">{text.statusAccepted}</p>;
-  if (status === "suggested") return <p className="inline-flex rounded-full bg-ink px-3 py-1 font-semibold text-white">{text.statusSuggested}</p>;
-  if (status === "declined") return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">{text.statusDeclined}</p>;
-  if (status === "pending") return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">{text.statusWaiting}</p>;
-  return <p className="inline-flex rounded-full border-[1.5px] border-dashed border-ink/30 px-3 py-1 font-semibold text-soft">{text.statusNotSent}</p>;
+  const base = "inline-flex items-center gap-1.5 px-2 py-0.5 font-semibold";
+  if (status === "posted" || status === "accepted") {
+    return (
+      <p className={`${base} bg-key`}>
+        <CheckIcon className="size-4" />
+        {status === "posted" ? text.statusPosted : mine ? text.mine.accepted : text.statusAccepted}
+      </p>
+    );
+  }
+  if (status === "suggested") return <p className={`${base} bg-stage`}>{mine ? text.mine.suggested : text.statusSuggested}</p>;
+  if (status === "declined") return <p className={`${base} bg-floor text-soft`}>{mine ? text.mine.declined : text.statusDeclined}</p>;
+  if (status === "pending") return <p className={`${base} bg-floor`}>{mine ? text.mine.pending : text.statusWaiting}</p>;
+  return <p className={`${base} border-[1.5px] border-dashed border-ink/45 text-soft`}>{text.statusNotSent}</p>;
 }

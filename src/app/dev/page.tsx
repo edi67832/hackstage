@@ -5,12 +5,12 @@
 // a curated Link Tree for manual verification, and Approve (creates the real account) / Reject buttons.
 import { useCallback, useEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
-import { CheckIcon, button, wrap } from "@/components/ui";
+import { CheckIcon, PageTitle, button, chip, textLink, wrap } from "@/components/ui";
 import { euro, formatFollowers } from "@/lib/format";
 import { usePhrases, type Phrase } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import { post } from "@/lib/store";
-import type { VerificationRequest, VerificationRequestStatus } from "@/lib/types";
+import type { VerificationRequest } from "@/lib/types";
 
 type Filter = "pending" | "approved" | "rejected" | "all";
 
@@ -61,9 +61,8 @@ export default function DevReviewQueuePage() {
   if (user && !user.isDeveloper) {
     return (
       <Shell current="dev" role="any">
-        <div className={`${wrap} py-16 text-center`}>
-          <h1 className="display text-4xl">{tr("Developer access only")}</h1>
-          <p className="mt-2 text-soft">{tr("This verification queue is restricted to the developer account.")}</p>
+        <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
+          <PageTitle title={tr("Developer access only")}>{tr("This verification queue is restricted to the developer account.")}</PageTitle>
         </div>
       </Shell>
     );
@@ -80,36 +79,22 @@ export default function DevReviewQueuePage() {
 
   return (
     <Shell current="dev" role="any">
-      <div className={`${wrap} py-8 md:py-12`}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex rounded-full bg-ink px-3 py-1 text-xs font-bold text-key">
-              {tr("DEVELOPER MODERATION · MANUAL GREEN LIGHT")}
-            </span>
-            <h1 className="display mt-3 text-[clamp(2.8rem,5.8vw,4.8rem)]">{tr("Creator verification queue")}</h1>
-            <p className="mt-2 max-w-[62ch] text-soft">
-              {rich(
-                "Every creator signup runs through the automated AI pre-check first, then lands here with a verification Link Tree. Accounts are created **only** after you click Approve.",
-              )}
-            </p>
-          </div>
-          <button type="button" onClick={load} className={button.quiet}>
-            {tr("Refresh queue")}
-          </button>
-        </div>
+      <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
+        <PageTitle
+          title={tr("Creators to check")}
+          aside={
+            <button type="button" onClick={load} className={button.quiet}>
+              {tr("Refresh")}
+            </button>
+          }
+        >
+          {tr("An automatic check runs first. Open the links, make sure the person is real, then approve. Their account only exists after that.")}
+        </PageTitle>
 
-        {/* Filter pills */}
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label={tr("Filter verification requests")}>
+        <div className="mt-8 flex flex-wrap gap-1.5" role="group" aria-label={tr("Filter verification requests")}>
           {(["pending", "approved", "rejected", "all"] as Filter[]).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors first-letter:uppercase ${
-                filter === f ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line/70"
-              }`}
-            >
-              {tr(f)} ({counts[f]})
+            <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} className={chip}>
+              <span className="inline-block first-letter:uppercase">{tr(f)}</span>&nbsp;({counts[f]})
             </button>
           ))}
         </div>
@@ -120,166 +105,108 @@ export default function DevReviewQueuePage() {
           </p>
         )}
 
-        {!requests && !error && <div role="status" className="mt-8 h-48 animate-pulse rounded-2xl bg-floor" />}
+        {!requests && !error && <div role="status" className="mt-8 h-48 animate-pulse bg-floor" />}
 
         {requests && visible.length === 0 && (
-          <div className="mt-8 rounded-2xl border border-dashed border-line bg-floor/50 p-10 text-center">
-            <p className="text-lg font-bold">{tr(NONE[filter])}</p>
-            <p className="mt-1 text-sm text-soft">{tr("New creator signups from /signup will appear here automatically.")}</p>
+          <div className="mt-8 border-t-2 border-ink pt-6">
+            <p className="display t3">{tr(NONE[filter])}</p>
+            <p className="mt-2 text-soft">{tr("New creators show up here as soon as they sign up.")}</p>
           </div>
         )}
 
-        <div className="mt-8 space-y-6">
-          {visible.map((req) => (
-            <article key={req.id} className="overflow-hidden rounded-2xl border-2 border-line bg-wall">
-              {/* Header row */}
-              <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-floor/50 p-5 md:p-6">
+        {visible.length > 0 && (
+          <ul className="mt-8 border-t-2 border-ink">
+            {visible.map((req) => (
+              <li key={req.id} className="grid gap-x-14 gap-y-8 border-b border-line py-8 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
                 <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <StatusPill status={req.status} />
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
-                        req.botReport.status === "green" ? "bg-key text-ink" : "bg-alert text-white"
-                      }`}
-                    >
-                      {req.botReport.status === "green"
-                        ? tr("AI Green Light · {score}/100", { score: req.botReport.score })
-                        : tr("AI Flagged · {score}/100", { score: req.botReport.score })}
-                    </span>
-                    <span className="text-xs text-soft">
-                      {tr("Username:")} <strong className="text-ink">{req.username}</strong> · {tr("Email:")}{" "}
-                      <strong className="text-ink">{req.email}</strong>
-                    </span>
-                  </div>
-                  <h2 className="display mt-2 text-4xl">{req.artistName}</h2>
-                  <p className="mt-1 text-sm font-semibold">
-                    {req.handle} · {say(req.specialization)} · {say(req.setup)} · {say(req.city)}
+                  <h2 className="display t2">{req.artistName}</h2>
+                  <p className="mt-2 text-lg">
+                    {say(req.specialization)}, {say(req.setup)}, {say(req.city)}
                   </p>
+                  <p className="mt-1 text-soft">{say(req.bio)}</p>
+
+                  <dl className="mt-6 grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                    <Fact name={tr("Social handle")}>{req.handle}</Fact>
+                    <Fact name={tr("Username")}>{req.username}</Fact>
+                    <Fact name={tr("Email")}>{req.email}</Fact>
+                    <Fact name={tr("Spotify listeners/mo")}>{formatFollowers(req.spotifyListeners)}</Fact>
+                    <Fact name={tr("Usual fee (€)")}>{euro(req.fee)}</Fact>
+                    <Fact name={tr("Live demo / track title")}>{req.demoTitle}</Fact>
+                    <div className="sm:col-span-2">
+                      <Fact name={tr("Where people already know you")}>{say(req.localBuzz)}</Fact>
+                    </div>
+                  </dl>
                 </div>
 
-                <div className="text-right text-sm">
-                  <p className="font-bold tabular-nums">{formatFollowers(req.spotifyListeners)} {tr("Spotify/mo")}</p>
-                  <p className="text-xs text-soft">{tr("Usual fee:")} {euro(req.fee)}</p>
-                </div>
-              </div>
-
-              {/* Body: Left = AI Pre-Check Report + Profile details | Right = Manual Verification Link Tree + Decision */}
-              <div className="grid gap-6 p-5 md:p-6 lg:grid-cols-[1.2fr_0.8fr]">
-                <div className="space-y-4">
-                  <div className="rounded-xl bg-floor p-4 text-sm">
-                    <p className="text-xs font-bold uppercase tracking-wide text-soft">{tr("Automated AI / Bot Pre-Check Report")}</p>
-                    <p className="mt-1.5 font-semibold leading-snug">{say(req.botReport.summary)}</p>
-                    <ul className="mt-3 space-y-2 text-xs">
+                <div className="space-y-7">
+                  <section aria-label={tr("Automatic check")}>
+                    <h3 className="display t3">{tr("Automatic check: {score} of 100", { score: req.botReport.score })}</h3>
+                    <ul className="mt-3 space-y-3">
                       {req.botReport.checks.map((chk) => (
-                        <li key={chk.label} className="flex items-start gap-2 rounded-lg bg-wall p-2.5">
-                          <span
-                            className={`mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                              chk.passed ? "bg-key text-ink" : "bg-alert text-white"
-                            }`}
-                          >
-                            {chk.passed ? <CheckIcon className="size-3" /> : "!"}
+                        <li key={chk.label} className="flex items-start gap-3">
+                          <span className={`mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full text-sm font-bold ${chk.passed ? "bg-key" : "bg-alert text-white"}`}>
+                            {chk.passed ? <CheckIcon className="size-3.5" /> : "!"}
+                            <span className="sr-only">{chk.passed ? tr("Passed") : tr("Needs a look")}</span>
                           </span>
                           <div>
-                            <p className="font-bold">{say(chk.label)}</p>
+                            <p className="font-semibold">{say(chk.label)}</p>
                             <p className="text-soft">{say(chk.detail)}</p>
                           </div>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </section>
 
-                  <div className="grid gap-3 text-xs sm:grid-cols-2">
-                    <div className="rounded-xl border border-line p-3.5">
-                      <p className="font-bold text-ink">{tr("Local buzz & proof")}</p>
-                      <p className="mt-1 text-soft">{say(req.localBuzz)}</p>
-                    </div>
-                    <div className="rounded-xl border border-line p-3.5">
-                      <p className="font-bold text-ink">{tr("Bio & live demo")}</p>
-                      <p className="mt-1 text-soft">
-                        <strong>{req.demoTitle}</strong> — {say(req.bio)}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Manual Review Link Tree + Approve / Reject */}
-                <div className="flex flex-col justify-between gap-5 rounded-xl border border-line bg-floor/40 p-4">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-soft">
-                      {tr("Manual Verification Link Tree")}
-                    </p>
-                    <p className="mt-1 text-xs text-soft">
-                      {tr("Open these links to manually confirm the creator's real content matches their description:")}
-                    </p>
-                    <ul className="mt-3 space-y-2">
+                  <section aria-label={tr("Links to open")}>
+                    <h3 className="display t3">{tr("Links to open")}</h3>
+                    <ul className="mt-1">
                       {req.botReport.linkTree.map((item) => (
                         <li key={item.label}>
-                          <a
-                            href={item.url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex items-center justify-between gap-2 rounded-lg border border-ink/15 bg-wall px-3.5 py-2.5 text-xs font-bold text-ink hover:border-ink hover:bg-key/20"
-                          >
-                            <span className="truncate">{say(item.label)}</span>
-                            <span className="shrink-0 text-soft">↗</span>
+                          <a href={item.url} target="_blank" rel="noreferrer" className={`${textLink} inline-flex min-h-11 items-center`}>
+                            {say(item.label)}
                           </a>
                         </li>
                       ))}
                     </ul>
-                  </div>
+                  </section>
 
                   {req.status === "pending" ? (
-                    <div className="space-y-2 border-t border-line pt-4">
-                      <button
-                        type="button"
-                        disabled={busyId === req.id}
-                        onClick={() => decide(req.id, "approve")}
-                        className={`${button.primary} w-full text-sm`}
-                      >
-                        {busyId === req.id ? tr("Creating account…") : tr("Approve & Create Account (Green Light)")}
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={busyId === req.id} onClick={() => decide(req.id, "approve")} className={button.yes}>
+                        {busyId === req.id ? tr("Creating account…") : tr("Approve")}
                       </button>
-                      <button
-                        type="button"
-                        disabled={busyId === req.id}
-                        onClick={() => decide(req.id, "reject")}
-                        className={`${button.quiet} w-full text-sm`}
-                      >
+                      <button type="button" disabled={busyId === req.id} onClick={() => decide(req.id, "reject")} className={button.quiet}>
                         {tr("Reject request")}
                       </button>
                     </div>
                   ) : req.status === "approved" ? (
-                    <div className="rounded-lg bg-key p-3.5 text-xs">
-                      <p className="font-bold">{tr("Green light granted — account created!")}</p>
-                      <p className="mt-0.5">
-                        {rich("**{username}** can now log in, and approval email was sent to **{email}**.", {
-                          username: req.username,
-                          email: req.email,
-                        })}
+                    <div className="bg-key p-5">
+                      <p className="display t3">{tr("Approved")}</p>
+                      <p className="mt-1.5">
+                        {rich("**{username}** can log in now. Let them know at **{email}**.", { username: req.username, email: req.email })}
                       </p>
                     </div>
                   ) : (
-                    <div className="rounded-lg bg-wall p-3.5 text-xs text-soft">
-                      <p className="font-bold text-alert">{tr("Request rejected")}</p>
-                      <p className="mt-0.5">{tr("No account was created. Rejection email sent to {email}.", { email: req.email })}</p>
+                    <div className="bg-floor p-5">
+                      <p className="display t3 text-alert">{tr("Request rejected")}</p>
+                      <p className="mt-1.5">{tr("No account was created. Let them know at {email}.", { email: req.email })}</p>
                     </div>
                   )}
                 </div>
-              </div>
-            </article>
-          ))}
-        </div>
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </Shell>
   );
 }
 
-function StatusPill({ status }: { status: VerificationRequestStatus }) {
-  const { tr } = usePhrases();
-  if (status === "approved") {
-    return <span className="rounded-full bg-key px-3 py-0.5 text-xs font-bold text-ink">{tr("Approved")}</span>;
-  }
-  if (status === "rejected") {
-    return <span className="rounded-full bg-alert px-3 py-0.5 text-xs font-bold text-white">{tr("Rejected")}</span>;
-  }
-  return <span className="rounded-full bg-ink px-3 py-0.5 text-xs font-bold text-white">{tr("Pending review")}</span>;
+function Fact({ name, children }: { name: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-soft">{name}</dt>
+      <dd className="font-semibold break-words">{children}</dd>
+    </div>
+  );
 }

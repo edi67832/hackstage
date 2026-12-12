@@ -56,13 +56,13 @@ function RevenueForm({
   }
 
   return (
-    <form id="revenue" onSubmit={save} className="mb-6 w-full scroll-mt-6 rounded-xl bg-floor p-5 md:p-6">
-      <h2 className="text-lg font-bold">{copy.revenueTitle}</h2>
-      <p className="mt-1 text-sm text-soft">
+    <form id="revenue" onSubmit={save} className="mb-6 w-full scroll-mt-6 bg-floor p-5 md:p-7">
+      <h2 className="display t3">{copy.revenueTitle}</h2>
+      <p className="mt-2 max-w-[70ch] text-soft">
         {copy.revenueHint(euro(paid), views.toLocaleString("en-GB"))}
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
-        <label className="block text-sm font-semibold">
+        <label className="block font-semibold">
           {copy.revenueLabel}
           <input
             type="number"
@@ -73,10 +73,10 @@ function RevenueForm({
               setValue(e.target.value);
               setSaved(false);
             }}
-            className="mt-1.5 block w-44 rounded-md border-[1.5px] border-ink/25 bg-wall px-3 py-2.5 text-base hover:border-ink focus:border-ink focus:outline-none"
+            className="field mt-1.5 !w-48"
           />
         </label>
-        <button className={button.ink} disabled={busy}>
+        <button className={button.primary} disabled={busy}>
           {busy ? copy.saving : copy.saveRevenue}
         </button>
         {saved && (
@@ -131,7 +131,7 @@ export function SentCampaignScreen() {
               </Link>
             </div>
           ) : (
-            <div role="status" className="h-64 animate-pulse rounded-xl bg-floor" />
+            <div role="status" className="h-64 animate-pulse bg-floor" />
           )}
         </div>
       </Shell>
@@ -153,7 +153,7 @@ export function SentCampaignScreen() {
         fees={fees}
         answers={answers}
         intro={
-          <p role="status" className="mb-6 inline-flex rounded-full bg-wall px-4 py-2 font-semibold">
+          <p role="status" className="mb-6 inline-flex bg-wall px-3.5 py-1.5 font-semibold">
             {justSent
               ? copy.justSent(detail.offers.length)
               : waiting > 0
@@ -170,7 +170,7 @@ export function SentCampaignScreen() {
               views={views}
               onSaved={(revenue) => setDetail((d) => (d ? { ...d, revenue } : d))}
             />
-            <button className={`${button.primary} max-md:w-full`} onClick={copyPlan} aria-live="polite">
+            <button className={`${button.quiet} max-md:w-full`} onClick={copyPlan} aria-live="polite">
               {copied || t(lang).campaign.copyPlan}
             </button>
             <Link href="/campaigns" className={`${button.quiet} max-md:w-full`}>

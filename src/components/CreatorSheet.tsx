@@ -7,15 +7,15 @@ import { getArtistMeta } from "@/data/artists-meta";
 import { getCreator } from "@/data/creators";
 import { euro, formatFollowers, list } from "@/lib/format";
 import { INTEREST_LABEL, t } from "@/lib/i18n";
+import { useLooks } from "@/lib/looks";
 import { usePhrases } from "@/lib/phrases";
-import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
+import { CUT_LINE } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import type { Match } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
-import { Figure, paperOf } from "./Portrait";
+import { Figure } from "./Portrait";
+import { ScoreBar } from "./ScoreBar";
 import { CloseIcon, StarRating, VerifiedBadge, button } from "./ui";
-
-const PART_KEYS = ["audience", "content", "engagement", "budget", "brand"] as const;
 
 export function CreatorSheet({
   match,
@@ -30,10 +30,10 @@ export function CreatorSheet({
   onPick: () => void;
   onClose: () => void;
 }) {
+  const { paperOf } = useLooks();
   const { tr, say } = usePhrases();
   const { lang } = useStore();
   const copy = t(lang).sheet;
-  const partLabels = t(lang).home.parts;
   const ref = useRef<HTMLDialogElement>(null);
   const c = match.creator;
   const meta = getArtistMeta(c);
@@ -56,13 +56,13 @@ export function CreatorSheet({
       <div className="flex min-h-full flex-col">
         <div
           className="relative h-56 shrink-0 overflow-hidden md:h-72"
-          style={{ background: match.fit < CUT_LINE ? "#d9d3d9" : paperOf(c.id) }}
+          style={{ background: paperOf(c.id) }}
         >
-          <Figure id={c.id} className={`absolute inset-x-0 bottom-0 h-[96%] w-full ${match.fit < CUT_LINE ? "grayscale" : ""}`} />
+          <Figure id={c.id} className="absolute inset-x-0 bottom-0 h-[96%] w-full" />
           <button
             onClick={() => ref.current?.close()}
             aria-label={copy.close}
-            className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-full bg-wall"
+            className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-lg bg-wall hover:bg-floor"
           >
             <CloseIcon />
           </button>
@@ -77,47 +77,35 @@ export function CreatorSheet({
                   <StarRating rating={meta.rating} count={meta.reviewCount} />
                 </div>
               )}
-              <h2 id="sheet-name" className="display text-5xl">
+              <h2 id="sheet-name" className="display t2">
                 {c.name}
               </h2>
               <p className="mt-3 text-soft">
-                {rated ? `${say(meta.specialization)} · ${say(meta.setup)}` : say(c.niche)}
+                {say(rated ? meta.specialization : c.niche)}
               </p>
               <p className="text-soft">
-                {say(c.city)} · {c.handle}
+                {say(c.city)}, {c.handle}
               </p>
             </div>
             <p className="text-right">
-              <span className="display block text-6xl">{match.fit}</span>
+              <span className={`display inline-block px-2 py-1 text-5xl ${match.fit >= CUT_LINE ? "bg-key" : "bg-floor"}`}>{match.fit}</span>
               <span className="mt-1.5 block text-sm whitespace-nowrap text-soft">{copy.fitOutOf100}</span>
             </p>
           </div>
 
           <p className="mt-5 leading-relaxed">{say(c.bio)}</p>
 
-          <h3 className="mt-7 text-lg font-bold">{say(match.headline)}</h3>
+          <h3 className="mt-8 text-lg font-bold">{say(match.headline)}</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-snug marker:text-soft">
             {match.reasons.map((r) => (
               <li key={r}>{say(r)}</li>
             ))}
           </ul>
 
-          <h3 className="mt-7 text-lg font-bold">{copy.scoreBreakdown}</h3>
-          <dl className="mt-3 space-y-2.5">
-            {PART_KEYS.map((key) => {
-              const points = Math.round(match.parts[key] * WEIGHTS[key] * 100);
-              const max = Math.round(WEIGHTS[key] * 100);
-              return (
-                <div key={key} className="grid grid-cols-[5.5rem_1fr_4.5rem] items-center gap-3 text-sm">
-                  <dt>{partLabels[key].name}</dt>
-                  <dd className="h-2.5 overflow-hidden rounded-full bg-floor" aria-hidden="true">
-                    <div className="fill h-full rounded-full bg-ink" style={{ width: `${match.parts[key] * 100}%` }} />
-                  </dd>
-                  <dd className="text-right text-soft tabular-nums">{copy.of(points, max)}</dd>
-                </div>
-              );
-            })}
-          </dl>
+          <h3 className="mt-8 text-lg font-bold">{copy.scoreBreakdown}</h3>
+          <div className="mt-3">
+            <ScoreBar parts={match.parts} stacked />
+          </div>
 
           <dl className="mt-7 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-5">
             <Fact label={copy.followers}>{formatFollowers(c.followers)}</Fact>
@@ -135,7 +123,7 @@ export function CreatorSheet({
         </div>
 
         <div className="sticky bottom-0 flex gap-3 border-t border-line bg-wall px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-8 md:py-4">
-          <button className={`${picked ? button.quiet : button.primary} flex-1 px-3`} onClick={onPick} disabled={blocked && !picked}>
+          <button className={`${picked ? button.quiet : button.yes} flex-1 px-3`} onClick={onPick} disabled={blocked && !picked}>
             {picked ? copy.remove : blocked ? copy.maxPicked : copy.pickFirst(c.name.split(" ")[0])}
           </button>
         </div>
@@ -147,7 +135,7 @@ export function CreatorSheet({
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <dt className="text-sm text-soft">{label}</dt>
+      <dt className="text-soft">{label}</dt>
       <dd className="font-semibold">{children}</dd>
     </div>
   );

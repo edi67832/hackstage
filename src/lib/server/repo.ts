@@ -2,6 +2,8 @@
 // Server-only: route handlers call these functions, never Supabase directly.
 import { randomUUID } from "node:crypto";
 import { CREATORS } from "@/data/creators";
+import type { Look } from "@/data/looks";
+import { LookSchema } from "@/lib/look-schema";
 import type {
   Brief,
   Campaign,
@@ -89,6 +91,7 @@ type CreatorRow = {
   vibe: Vibe[];
   fee: number;
   bio: string;
+  /** The character they made in the editor, as JSON. Null means they kept the one they started with. */
   photo: string | null;
 };
 
@@ -208,7 +211,6 @@ function toCreatorRecord(row: CreatorRow): CreatorRecord {
     fee: row.fee,
     bio: row.bio,
   };
-  if (row.photo) out.photo = row.photo;
   return out;
 }
 
@@ -321,16 +323,21 @@ function assertOk<T>(res: { data: T; error: { message: string } | null }, contex
 
 // ---------- One-time idempotent seeding ----------
 
-const g = globalThis as unknown as { __cmSeedPromise?: Promise<void> };
+const g = globalThis as unknown as { __cmSeeded?: WeakMap<object, Promise<void>> };
+// Once per database: switching to another one in .env.local seeds that one too.
+const seeded = (g.__cmSeeded ??= new WeakMap());
 
 export function ensureSeeded(): Promise<void> {
-  if (!g.__cmSeedPromise) {
-    g.__cmSeedPromise = runSeed().catch((err) => {
-      g.__cmSeedPromise = undefined;
+  const database = getSupabaseAdmin();
+  let done = seeded.get(database);
+  if (!done) {
+    done = runSeed().catch((err) => {
+      seeded.delete(database);
       throw err;
     });
+    seeded.set(database, done);
   }
-  return g.__cmSeedPromise;
+  return done;
 }
 
 async function runSeed() {
@@ -347,7 +354,8 @@ async function runSeed() {
   const businessHash = await hashPassword(SEED_BUSINESS.password);
 
   const creatorUsersToInsert: UserRow[] = [];
-  const creatorRowsToUpsert: CreatorRow[] = [];
+  // Leaves `photo` out, so seeding again never undoes a character someone made.
+  const creatorRowsToUpsert: Omit<CreatorRow, "photo">[] = [];
 
   for (const c of CREATORS) {
     const uname = seedUsername(c.name);
@@ -382,7 +390,6 @@ async function runSeed() {
       vibe: c.vibe,
       fee: c.fee,
       bio: c.bio,
-      photo: c.photo ?? null,
     });
   }
 
@@ -639,7 +646,6 @@ export async function updateCreatorProfile(id: string, profile: Omit<Creator, "i
         vibe: profile.vibe,
         fee: profile.fee,
         bio: profile.bio,
-        photo: profile.photo ?? null,
       })
       .eq("id", id)
       .select("*")
@@ -647,6 +653,34 @@ export async function updateCreatorProfile(id: string, profile: Omit<Creator, "i
     "updateCreatorProfile",
   );
   return row ? strip(toCreatorRecord(row as CreatorRow)) : null;
+}
+
+/** Characters creators made themselves, by creator id: everyone businesses can see, plus the one asking. */
+export async function listLooks(ownId?: string): Promise<Record<string, Look>> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows = assertOk(await sb.from("creators").select("id, listed, photo").not("photo", "is", null), "listLooks") ?? [];
+  const looks: Record<string, Look> = {};
+  for (const row of rows as Pick<CreatorRow, "id" | "listed" | "photo">[]) {
+    if (!row.photo || (!row.listed && row.id !== ownId)) continue;
+    try {
+      looks[row.id] = LookSchema.parse(JSON.parse(row.photo));
+    } catch {
+      // Not a character we can draw: they keep the one they started with.
+    }
+  }
+  return looks;
+}
+
+/** Saves a creator's character. False if there is no such creator. */
+export async function saveLook(id: string, look: Look): Promise<boolean> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const row = assertOk(
+    await sb.from("creators").update({ photo: JSON.stringify(look) }).eq("id", id).select("id").maybeSingle(),
+    "saveLook",
+  );
+  return Boolean(row);
 }
 
 // ---------- Campaigns and offers ----------

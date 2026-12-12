@@ -46,7 +46,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Use a password of at least 6 characters." }, { status: 400 });
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return Response.json({ error: "Enter a valid email address so we can notify you once verified." }, { status: 400 });
+    return Response.json({ error: "Enter a valid email address." }, { status: 400 });
   }
   if (!artistName || !handle || !specialization || !city || !spotifyUrl || !localBuzz || !demoTitle) {
     return Response.json({ error: "Please complete all required creator verification fields." }, { status: 400 });

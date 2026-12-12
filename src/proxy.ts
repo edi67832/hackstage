@@ -1,5 +1,5 @@
-// Every screen needs an account: visitors without a session cookie go to the login page before any app screen loads,
-// and "/" takes signed-in users to their dashboard.
+// The home page is open to everyone. Every other screen needs an account: visitors without a session cookie
+// go to the login page before any app screen loads, and "/" takes signed-in users to their dashboard.
 // This is only a quick check on the cookie: every API route checks the session itself.
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -11,9 +11,9 @@ export function proxy(request: NextRequest) {
     const home = devMode === "developer" ? "/dev" : "/dashboard";
     return next === "/" ? NextResponse.redirect(new URL(home, request.url)) : NextResponse.next();
   }
+  if (next === "/") return NextResponse.next();
   const url = new URL("/login", request.url);
-  // The home page has nothing of its own to come back to.
-  if (next !== "/") url.searchParams.set("next", next);
+  url.searchParams.set("next", next);
   return NextResponse.redirect(url);
 }
 

@@ -1,15 +1,15 @@
 "use client";
 
-// Projector-friendly Live Stage QR modal for interactive HackStage demos:
-// Judges scan the QR on their phones -> log in -> claim a demo ticket -> vote for an opening act,
-// while this modal polls Supabase every 3 seconds and updates the live leaderboard in real time.
+// The live vote, full screen, made for a projector.
+// People in the room scan the code, log in, get a demo ticket and vote for an opening act.
+// The numbers refresh every 3 seconds, and names get wider as their share of the votes grows.
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { EVENTS } from "@/data/events";
 import { euro } from "@/lib/format";
 import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
-import { CloseIcon } from "./ui";
+import { CloseIcon, textLink } from "./ui";
 
 export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
   const { tr, plural } = usePhrases();
@@ -23,14 +23,14 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
     if (dialog && !dialog.open) dialog.showModal();
   }, []);
 
-  // Generate crisp client-side QR code (100% CSP-safe data URL)
+  // Drawn in the browser, so no other site is involved.
   useEffect(() => {
     if (!url.trim()) return;
     let active = true;
     QRCode.toDataURL(url.trim(), {
-      width: 320,
-      margin: 2,
-      color: { dark: "#111111", light: "#ffffff" },
+      width: 640,
+      margin: 1,
+      color: { dark: "#35102a", light: "#ffffff" },
     })
       .then((data) => {
         if (active) setQrDataUrl(data);
@@ -41,7 +41,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
     };
   }, [url]);
 
-  // Poll live Supabase telemetry every 3 seconds while open
+  // Fresh numbers every 3 seconds while open.
   useEffect(() => {
     store.refreshLive();
     const id = setInterval(() => {
@@ -54,177 +54,118 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
   const votingEvents = EVENTS.filter((e) => e.scoutSlot?.slotMode === "voting");
   const sponsoredEvents = EVENTS.filter((e) => e.scoutSlot?.slotMode === "sponsored");
   const sponsorshipCount = Object.keys(store.sponsorships).length;
-  const totalSponsoredEur = Object.values(store.sponsorships).reduce((sum, s) => sum + s.amountEur, 0);
 
   return (
     <dialog
       ref={ref}
-      className="m-auto w-[min(96vw,56rem)] max-h-[92vh] overflow-y-auto rounded-3xl border border-line bg-wall p-0 text-ink shadow-2xl backdrop:bg-ink/60 backdrop:backdrop-blur-xs"
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-y-auto bg-stage p-0 text-ink"
       aria-labelledby="live-qr-title"
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && ref.current.close()}
     >
-      <div className="p-6 md:p-8">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
-              <span className="size-2 animate-pulse rounded-full bg-ink" aria-hidden="true" />
-              {tr("LIVE STAGE DEMO · SYNCING WITH SUPABASE")}
-            </div>
-            <h2 id="live-qr-title" className="display mt-2 text-4xl md:text-5xl">
-              {tr("Scan & back the opening act live")}
-            </h2>
-            <p className="mt-1 text-sm text-soft">
-              {tr("1. Scan the QR on your phone and log in · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer (final decision stays with the concert organizer & scout).")}
-            </p>
-          </div>
+      <div className="mx-auto flex min-h-full max-w-[1500px] flex-col px-5 py-6 md:px-12 md:py-10">
+        <div className="flex items-start justify-between gap-6">
+          <h2 id="live-qr-title" className="display t1">
+            {tr("Who should open the show?")}
+          </h2>
           <button
             type="button"
+            autoFocus
             onClick={() => ref.current?.close()}
             aria-label={tr("Close")}
-            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-floor hover:bg-line"
+            className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-white hover:bg-white/80"
           >
             <CloseIcon />
           </button>
         </div>
 
-        {/* Main 2-column projector layout */}
-        <div className="mt-6 grid gap-6 md:grid-cols-[17rem_1fr]">
-          {/* Left: QR Code + Editable URL */}
-          <div className="flex flex-col items-center rounded-2xl border border-line bg-floor p-5 text-center">
+        <div className="mt-8 grid flex-1 gap-x-16 gap-y-10 lg:grid-cols-[22rem_minmax(0,1fr)]">
+          <div>
             {qrDataUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element -- client-generated data URL QR
-              <img
-                src={qrDataUrl}
-                alt={tr("QR code for {url}", { url })}
-                className="size-56 rounded-xl border border-line bg-white p-2 shadow-xs"
-              />
+              // eslint-disable-next-line @next/next/no-img-element -- drawn in the browser as a data URL
+              <img src={qrDataUrl} alt={tr("QR code for {url}", { url })} className="aspect-square w-full max-w-[22rem] bg-white p-4" />
             ) : (
-              <div className="size-56 animate-pulse rounded-xl bg-wall" />
+              <div className="aspect-square w-full max-w-[22rem] bg-white" />
             )}
-
-            <label className="mt-4 block w-full text-left text-[11px] font-bold uppercase tracking-wide text-soft">
-              {tr("Public / LAN URL for phones")}
-              <input
-                type="url"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://your-app.vercel.app/events"
-                className="mt-1 block w-full rounded-lg border border-ink/20 bg-wall px-2.5 py-1.5 font-mono text-xs font-normal text-ink focus:border-ink focus:outline-none"
-              />
-            </label>
-            <p className="mt-1.5 text-[11px] leading-snug text-soft">
-              {tr("Tip: paste your Vercel URL or local Wi-Fi IP so judges on their phones can connect.")}
-            </p>
+            <ol className="mt-5 list-decimal space-y-1 pl-6 text-lg leading-snug font-semibold">
+              <li>{tr("Scan this with your phone and log in")}</li>
+              <li>{tr("Get a demo ticket")}</li>
+              <li>{tr("Vote for an opening act")}</li>
+            </ol>
+            <p className="mt-3">{tr("The organizer makes the final call.")}</p>
+            <details className="mt-4">
+              <summary className={`${textLink} inline-flex min-h-11 items-center`}>{tr("Change the link")}</summary>
+              <label className="mt-2 block font-semibold">
+                {tr("Address the code opens")}
+                <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://your-app.vercel.app/events" className="field mt-1.5" />
+                <span className="mt-1 block font-normal">{tr("Phones can't open localhost. Use the public address of the site.")}</span>
+              </label>
+            </details>
           </div>
 
-          {/* Right: Live Telemetry + Real-time Opener Leaderboard */}
-          <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-3">
-              <div className="rounded-xl bg-floor p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-soft">{tr("Tickets claimed")}</p>
-                <p className="display mt-1 text-4xl tabular-nums">{store.totalTickets}</p>
-              </div>
-              <div className="rounded-xl bg-key/40 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-ink/75">{tr("Verified votes")}</p>
-                <p className="display mt-1 text-4xl tabular-nums">{store.totalVotes}</p>
-              </div>
-              <div className="rounded-xl bg-floor p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-soft">{tr("Slots funded")}</p>
-                <p className="display mt-1 text-4xl tabular-nums">
-                  {sponsorshipCount}
-                  {totalSponsoredEur > 0 && (
-                    <span className="ml-1.5 text-base font-bold text-key-deep">{euro(totalSponsoredEur)}</span>
-                  )}
-                </p>
-              </div>
+          <div>
+            <dl className="flex flex-wrap gap-x-14 gap-y-4">
+              {(
+                [
+                  [tr("Votes"), store.totalVotes],
+                  [tr("Tickets"), store.totalTickets],
+                  [tr("Opening slots paid by brands"), sponsorshipCount],
+                ] as const
+              ).map(([name, n]) => (
+                <div key={name} className="flex flex-col-reverse">
+                  <dt className="font-semibold">{name}</dt>
+                  <dd className="display t1 tabular-nums">{n}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="mt-8 grid gap-x-12 gap-y-8 xl:grid-cols-2">
+              {votingEvents.map((ev) => {
+                const nominees = store.nomineesByEvent[ev.id] ?? [];
+                const votes = nominees.reduce((s, n) => s + n.votes, 0);
+                return (
+                  <section key={ev.id} aria-label={ev.title} className="border-t-2 border-ink pt-3">
+                    <p className="flex flex-wrap justify-between gap-x-4">
+                      <strong>{ev.title}</strong>
+                      <span>{plural(votes, "vote")}</span>
+                    </p>
+                    <ol className="mt-3 space-y-3">
+                      {nominees.slice(0, 3).map((nom) => {
+                        const share = votes > 0 ? nom.votes / votes : 0;
+                        return (
+                          <li key={nom.id}>
+                            <p className="flex items-baseline justify-between gap-4">
+                              <span className="display t3 by-fit min-w-0" style={{ ["--fit" as string]: votes > 0 ? share : 0.3 }}>
+                                {nom.name}
+                              </span>
+                              <span className="font-semibold tabular-nums">{nom.votes}</span>
+                            </p>
+                            <div className="mt-1.5 h-3 bg-white" aria-hidden="true">
+                              <div className="h-full origin-left bg-ink transition-transform duration-700 ease-out" style={{ transform: `scaleX(${share})` }} />
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                  </section>
+                );
+              })}
             </div>
 
-            <div className="rounded-2xl border border-line bg-wall p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-soft">
-                {tr("Fan-Voted Venues · Organizer Decides Final Opener")}
-              </p>
-              <div className="mt-3 space-y-3">
-                {votingEvents.map((ev) => {
-                  const nominees = store.nomineesByEvent[ev.id] ?? [];
-                  const eventTotal = nominees.reduce((s, n) => s + n.votes, 0);
-                  const leader = nominees[0];
-                  const ticketsBought = store.eventTicketCounts[ev.id] ?? 0;
-
-                  return (
-                    <div key={ev.id} className="rounded-xl bg-floor/70 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-bold">
-                          {ev.title} <span className="font-normal text-soft">· {ev.venue}</span>
-                        </span>
-                        <span className="font-semibold tabular-nums text-soft">
-                          {plural(ticketsBought, "ticket")} · {plural(eventTotal, "vote")}
-                        </span>
-                      </div>
-                      {leader && (
-                        <div className="mt-2 space-y-1.5">
-                          {nominees.slice(0, 3).map((nom, idx) => {
-                            const pct = eventTotal > 0 ? Math.round((nom.votes / eventTotal) * 100) : 0;
-                            return (
-                              <div key={nom.id} className="text-xs">
-                                <div className="flex items-center justify-between gap-2">
-                                  <span className={idx === 0 && nom.votes > 0 ? "font-bold text-ink" : "text-soft"}>
-                                    {idx === 0 && nom.votes > 0 ? "★ " : ""}
-                                    {nom.name}
-                                    {nom.fromStudio && (
-                                      <span className="ml-1.5 rounded bg-ink px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                        {tr("Studio Pitch")}
-                                      </span>
-                                    )}
-                                  </span>
-                                  <span className="font-semibold tabular-nums">
-                                    {nom.votes} ({pct}%)
-                                  </span>
-                                </div>
-                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
-                                  <div
-                                    className="h-full rounded-full bg-ink transition-all duration-300"
-                                    style={{ width: `${pct}%` }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <p className="mt-4 text-xs font-bold uppercase tracking-wide text-soft">
-                {tr("Brand-Sponsored Venues")}
-              </p>
-              <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                {sponsoredEvents.map((ev) => {
-                  const sponsor = store.sponsorships[ev.id];
-                  const ticketsBought = store.eventTicketCounts[ev.id] ?? 0;
-                  return (
-                    <div key={ev.id} className="rounded-xl bg-floor/70 p-3 text-xs">
-                      <p className="font-bold">{ev.title}</p>
-                      <p className="text-soft">
-                        {ev.venue} · {plural(ticketsBought, "ticket")}
-                      </p>
-                      <p className="mt-1.5">
-                        {sponsor ? (
-                          <span className="inline-block rounded-full bg-key px-2.5 py-0.5 font-bold text-ink">
-                            {tr("Funded by {brand}", { brand: sponsor.brandName })} · {euro(sponsor.amountEur)}
-                          </span>
-                        ) : (
-                          <span className="text-soft">{tr("Open for brand sponsorship")} ({euro(ev.scoutSlot!.feeEur)})</span>
-                        )}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <ul className="mt-8 border-t-2 border-ink">
+              {sponsoredEvents.map((ev) => {
+                const sponsor = store.sponsorships[ev.id];
+                return (
+                  <li key={ev.id} className="flex flex-wrap justify-between gap-x-6 border-b border-ink/25 py-3">
+                    <strong>{ev.title}</strong>
+                    <span>
+                      {sponsor
+                        ? tr("{brand} pays the opening act {fee}", { brand: sponsor.brandName, fee: euro(sponsor.amountEur) })
+                        : tr("Looking for a brand to pay {fee}", { fee: euro(ev.scoutSlot!.feeEur) })}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
       </div>

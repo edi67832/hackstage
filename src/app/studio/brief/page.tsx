@@ -1,119 +1,76 @@
 "use client";
 
-// The business side starts here: the studio set, with the brief form in front of it.
-// Below, one real comparison that shows why fit beats follower count.
+// The business side starts here: write the brief on the left, watch the cast react on the right.
+// Below, the campaigns this business posted for every creator to see.
+import { useMemo } from "react";
 import { BriefDesk } from "@/components/BriefDesk";
-import { GroupShot } from "@/components/GroupShot";
-import { Figure, paperOf } from "@/components/Portrait";
+import { Lineup } from "@/components/Lineup";
+import { EmptySpot } from "@/components/Poster";
 import { PublicAnnouncementBoard } from "@/components/PublicAnnouncementBoard";
 import { Shell } from "@/components/Shell";
-import { wrap } from "@/components/ui";
 import { CREATORS } from "@/data/creators";
-import { PAPERS } from "@/data/looks";
-import { formatFollowers } from "@/lib/format";
-import { t, type Lang } from "@/lib/i18n";
-import { DEMO_BRIEF_TEXT, parseBriefLocally } from "@/lib/parse-local";
+import { sizeByFit } from "@/data/launches";
+import { t } from "@/lib/i18n";
 import { usePhrases } from "@/lib/phrases";
-import { WEIGHTS, matchCreators } from "@/lib/scoring";
+import { CUT_LINE, matchCreators } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
-import type { Match } from "@/lib/types";
 
-const CAST = ["cosmin-barbu", "daria-popescu", "david-radu", "ilinca-dobre", "tudor-marin", "bianca-neagu", "paul-nistor"];
-const CAST_PHONE = ["daria-popescu", "david-radu", "ilinca-dobre", "bianca-neagu"];
-
-// Real scores for the example brief, so this section can never drift from the matcher.
-const example = matchCreators(parseBriefLocally(DEMO_BRIEF_TEXT), CREATORS);
-const famous = example.cut[0];
-const fitting = [...example.lineup].sort((a, b) => a.creator.followers - b.creator.followers)[0];
-
-const PART_KEYS = ["audience", "content", "engagement", "budget", "brand"] as const;
+// How tall each empty outline stands before there is a brief, so the row reads as a group.
+const WAITING = [0.72, 0.9, 1, 0.82];
 
 export default function BriefPage() {
-  const { lang } = useStore();
-  const copy = t(lang).home;
+  const { tr, say } = usePhrases();
+  const { brief, lang } = useStore();
+  const copy = t(lang);
+
+  // A preview on the demo cast, re-scored on every edit. The casting page has the full list.
+  const cast = useMemo(() => {
+    if (!brief) return [];
+    const { lineup, cut } = matchCreators(brief, CREATORS);
+    return [...lineup, ...cut].slice(0, 5).sort((a, b) => a.creator.id.localeCompare(b.creator.id));
+  }, [brief]);
 
   return (
     <Shell current="brief">
-      <section style={{ ["--paper" as string]: PAPERS.blush }} className="relative overflow-hidden bg-blush">
-        <div className="roll" />
-        <div className={`${wrap} relative z-10 grid items-start gap-8 pt-9 md:pt-12 lg:grid-cols-[1.15fr_1fr] lg:gap-14`}>
-          <div>
-            <h1 className="display text-[clamp(3.9rem,8.6vw,8.2rem)]">{copy.heroTitle}</h1>
-            <p className="mt-6 max-w-[44ch] leading-relaxed md:mt-9 md:text-lg">{copy.heroBody}</p>
-            {/* On phones the cast stands right behind the form, so people are the first thing you see. */}
-            <GroupShot ids={CAST_PHONE} className="-mx-5 -mb-8 pt-4 md:hidden" />
-          </div>
-          <div className="relative z-10 max-md:pb-10">
-            <BriefDesk />
-          </div>
+      <div className="grid flex-1 lg:min-h-[calc(100dvh-7rem)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="px-5 py-8 md:px-10 md:py-12 lg:pl-[max(2.5rem,calc((100vw-1320px)/2+2.5rem))] lg:pr-14">
+          <BriefDesk />
         </div>
-        <GroupShot ids={CAST} className="mt-4 hidden md:flex lg:-mt-6" />
-      </section>
+
+        <aside className="relative flex flex-col justify-end overflow-x-clip bg-stage max-lg:hidden">
+          <div className="lg:sticky lg:bottom-0">
+            <p className="display t3 max-w-[24ch] px-8 pt-10 pb-8" aria-live="polite">
+              {!brief
+                ? tr("Tell us about the launch and your cast steps in here.")
+                : cast.length > 0
+                  ? tr("Change anything on the left and watch who grows.")
+                  : copy.casting.emptyTitle}
+            </p>
+            {cast.length > 0 ? (
+              <Lineup
+                label={tr("Creators, sized by how well they fit")}
+                height="clamp(15rem, 46vh, 24rem)"
+                people={cast.map((m) => ({
+                  id: m.creator.id,
+                  name: m.creator.name,
+                  size: sizeByFit(m.fit),
+                  value: String(m.fit),
+                  say: `${copy.casting.fitSr}${m.fit}. ${say(m.headline)}`,
+                  good: m.fit >= CUT_LINE,
+                }))}
+              />
+            ) : (
+              <div className="flex items-end justify-center px-6" aria-hidden="true">
+                {WAITING.map((size, i) => (
+                  <EmptySpot key={i} className={`min-w-0 ${i ? "-ml-[6%]" : ""}`} style={{ width: `${size * 30}%` }} />
+                ))}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
 
       <PublicAnnouncementBoard />
-
-      {famous && fitting && (
-        <section className={`${wrap} py-16 md:py-28`} aria-labelledby="why">
-          <h2 id="why" className="display max-w-[14ch] text-[clamp(3.2rem,6vw,5.5rem)]">
-            {copy.whyTitle}
-          </h2>
-          <p className="mt-6 max-w-[56ch] text-lg leading-relaxed text-soft">{copy.whyBody}</p>
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            <Contender match={famous} lang={lang} />
-            <Contender match={fitting} lang={lang} wins />
-          </div>
-        </section>
-      )}
-
-      <section className="bg-floor" aria-labelledby="score">
-        <div className={`${wrap} grid gap-10 py-16 md:py-24 lg:grid-cols-[1fr_1.4fr]`}>
-          <div>
-            <h2 id="score" className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">
-              {copy.scoreTitle}
-            </h2>
-            <p className="mt-5 max-w-[42ch] leading-relaxed text-soft">{copy.scoreBody}</p>
-          </div>
-          <dl>
-            {PART_KEYS.map((key) => (
-              <div key={key} className="grid grid-cols-[4.2rem_1fr] items-baseline gap-x-4 border-b border-ink/15 py-4 first:border-t md:grid-cols-[6rem_9rem_1fr]">
-                <dd className="font-display row-span-2 text-4xl leading-none font-extrabold tracking-tight md:row-span-1 md:text-5xl">
-                  {Math.round(WEIGHTS[key] * 100)}%
-                </dd>
-                <dt className="text-lg font-bold">{copy.parts[key].name}</dt>
-                <dd className="text-soft">{copy.parts[key].text}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      </section>
-
-      <footer className={`${wrap} py-10 text-sm text-soft`}>{copy.footer}</footer>
     </Shell>
-  );
-}
-
-function Contender({ match, lang, wins = false }: { match: Match; lang: Lang; wins?: boolean }) {
-  const { say } = usePhrases();
-  const c = match.creator;
-  const copy = t(lang).home;
-  return (
-    <article className="grid grid-cols-[42%_1fr] overflow-hidden rounded-xl bg-floor">
-      <div className="relative flex items-end" style={{ background: wins ? paperOf(c.id) : "#d9d3d9" }}>
-        <Figure id={c.id} className={`block w-full ${wins ? "" : "grayscale"}`} />
-      </div>
-      <div className="flex flex-col justify-between gap-6 p-5 md:p-7">
-        <div>
-          <h3 className="text-lg font-bold">{c.name}</h3>
-          <p className="text-soft">{say(c.niche)}</p>
-        </div>
-        <div>
-          <p className="display text-[clamp(3.4rem,6.6vw,6rem)]">{match.fit}</p>
-          <p className="mt-1 font-semibold">{copy.fitOutOf100}</p>
-          <p className="mt-3 leading-snug text-soft">
-            {formatFollowers(c.followers)} {copy.followers}. {say(match.headline)}.
-          </p>
-        </div>
-      </div>
-    </article>
   );
 }

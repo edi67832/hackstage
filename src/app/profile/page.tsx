@@ -4,34 +4,37 @@
 // before they can be cast; everyone can come back and change it.
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Figure, paperOf } from "@/components/Portrait";
+import { CharacterEditor } from "@/components/CharacterEditor";
+import { Figure } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
 import { button, wrap } from "@/components/ui";
 import { INTEREST_LABEL, VIBE_LABEL, t } from "@/lib/i18n";
+import { useLooks } from "@/lib/looks";
 import { usePhrases } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import type { Creator } from "@/lib/types";
 import { INTERESTS, PLATFORMS, PLATFORM_LABEL, VIBES } from "@/lib/vocab";
 
-type Profile = Omit<Creator, "photo">;
-
-const input =
-  "mt-1.5 block w-full rounded-md border-[1.5px] border-ink/25 bg-wall px-3 py-2.5 text-base hover:border-ink focus:border-ink focus:outline-none";
+const input = "field mt-1.5";
+/** In the address while the character editor is open, so the phone's back button closes it. */
+const EDITING = "#character";
 
 export default function ProfilePage() {
   const { lang, tr, say } = usePhrases();
   const { user, refresh } = useSession();
+  const { paperOf, ready } = useLooks();
   const router = useRouter();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<Creator | null>(null);
   const [wasListed, setWasListed] = useState(true);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const isCreator = user?.role === "creator";
 
   useEffect(() => {
     if (!isCreator) return;
-    getJson<{ profile: Profile; listed: boolean }>("/api/creator/profile")
+    getJson<{ profile: Creator; listed: boolean }>("/api/creator/profile")
       .then(({ profile, listed }) => {
         setProfile(profile);
         setWasListed(listed);
@@ -39,7 +42,20 @@ export default function ProfilePage() {
       .catch((e) => setError(e instanceof Error ? e.message : "We couldn't load your profile."));
   }, [isCreator]);
 
-  const set = (patch: Partial<Profile>) => {
+  useEffect(() => {
+    const read = () => setEditing(window.location.hash === EDITING);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+
+  function closeEditor() {
+    window.history.replaceState(null, "", window.location.pathname);
+    setEditing(false);
+    window.scrollTo(0, 0);
+  }
+
+  const set = (patch: Partial<Creator>) => {
     setSaved(false);
     setProfile((p) => (p ? { ...p, ...patch } : p));
   };
@@ -50,7 +66,7 @@ export default function ProfilePage() {
     setSaving(true);
     setError("");
     try {
-      const body: Partial<Profile> = { ...profile };
+      const body: Partial<Creator> = { ...profile };
       delete body.id;
       const res = await fetch("/api/creator/profile", {
         method: "PUT",
@@ -70,6 +86,15 @@ export default function ProfilePage() {
     }
   }
 
+  // The form's answers live in this component, so nothing typed is lost while the editor is open.
+  if (editing && profile && ready) {
+    return (
+      <Shell current="profile" role="creator">
+        <CharacterEditor id={profile.id} onClose={closeEditor} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell current="profile" role="creator">
       <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
@@ -79,24 +104,29 @@ export default function ProfilePage() {
               {say(error)}
             </p>
           ) : (
-            <div role="status" className="h-64 animate-pulse rounded-xl bg-floor" />
+            <div role="status" className="h-64 animate-pulse bg-floor" />
           )
         ) : (
           <div className="grid gap-10 lg:grid-cols-[1fr_1.5fr]">
             <div>
-              <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">{wasListed ? tr("Your profile") : tr("Get cast")}</h1>
-              <p className="mt-5 max-w-[42ch] leading-relaxed text-soft">
+              <h1 className="display t1">{wasListed ? tr("Your profile") : tr("Get cast")}</h1>
+              <p className="mt-5 max-w-[42ch] text-lg leading-relaxed text-soft">
                 {wasListed
                   ? tr("This is what brands match against. Keep it true and you'll get offers that fit.")
                   : tr("Tell brands who you are and who follows you. Once you save, you show up in their casting and can get offers.")}
               </p>
-              <div className="mt-8 hidden aspect-[4/5] max-w-[360px] items-end overflow-hidden rounded-xl lg:flex" style={{ background: paperOf(profile.id) }}>
-                <Figure id={profile.id} className="block w-full" />
+              <div className="mt-8 flex max-w-[360px] items-center gap-4 lg:block">
+                <div className="flex aspect-[4/5] w-28 shrink-0 items-end overflow-hidden lg:w-full" style={{ background: paperOf(profile.id) }}>
+                  <Figure id={profile.id} className="block w-full" />
+                </div>
+                <a href={EDITING} aria-disabled={!ready} className={`${button.quiet} lg:mt-4 lg:w-full`}>
+                  {tr("Change your character")}
+                </a>
               </div>
             </div>
 
-            <form onSubmit={save} className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={save} className="space-y-8">
+              <div className="grid gap-5 sm:grid-cols-2">
                 <Field label={tr("Name")}>
                   <input className={input} required value={profile.name} onChange={(e) => set({ name: e.target.value })} />
                 </Field>
@@ -154,7 +184,7 @@ export default function ProfilePage() {
                 <div className="mt-1.5 flex items-center gap-2">
                   <input
                     aria-label={tr("Youngest age")}
-                    className={`${input} mt-0 w-20`}
+                    className={"field max-w-20"}
                     type="number"
                     min={13}
                     max={99}
@@ -164,7 +194,7 @@ export default function ProfilePage() {
                   {t(lang).brief.to}
                   <input
                     aria-label={tr("Oldest age")}
-                    className={`${input} mt-0 w-20`}
+                    className={"field max-w-20"}
                     type="number"
                     min={13}
                     max={99}
@@ -211,7 +241,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
     <label className="block">
       <span className="font-semibold">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-sm text-soft">{hint}</span>}
+      {hint && <span className="mt-1 block text-soft">{hint}</span>}
     </label>
   );
 }
@@ -238,7 +268,7 @@ function Pills<T extends string>({
           return (
             <label
               key={item}
-              className="inline-flex min-h-9 cursor-pointer items-center rounded-full border-[1.5px] border-ink/25 px-3 text-sm font-semibold hover:border-ink has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-full border-[1.5px] border-ink/30 px-4 text-[0.95rem] font-semibold transition-colors hover:border-ink has-checked:border-ink has-checked:bg-ink has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-ink"
             >
               <input
                 type="checkbox"

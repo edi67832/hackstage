@@ -75,6 +75,7 @@ const NOUNS = {
   vote: { en: ["vote", "votes"], ro: ["vot", "voturi"] },
   verifiedVote: { en: ["verified vote", "verified votes"], ro: ["vot verificat", "voturi verificate"] },
   creatorWanted: { en: ["creator wanted", "creators wanted"], ro: ["creator căutat", "creatori căutați"] },
+  creatorPlain: { en: ["creator", "creators"], ro: ["creator", "creatori"] },
 } satisfies Record<string, Record<Lang, [string, string]>>;
 
 export type Noun = keyof typeof NOUNS;

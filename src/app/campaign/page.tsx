@@ -77,6 +77,12 @@ export default function CampaignPage() {
     }
   }
 
+  const sendButton = (
+    <button className={`${button.primary} max-md:w-full`} onClick={send} disabled={sending}>
+      {sending ? copy.sending : copy.sendOffers(cast.length)}
+    </button>
+  );
+
   return (
     <Shell current="campaign">
       {campaign ? (
@@ -86,11 +92,10 @@ export default function CampaignPage() {
           creators={cast}
           fees={fees}
           changeCast
+          headAction={sendButton}
           actions={(copyPlan, copied) => (
             <>
-              <button className={`${button.primary} max-md:w-full`} onClick={send} disabled={sending}>
-                {sending ? copy.sending : copy.sendOffers(cast.length)}
-              </button>
+              {sendButton}
               <button className={`${button.quiet} max-md:w-full`} onClick={copyPlan} aria-live="polite">
                 {copied || copy.copyPlan}
               </button>
@@ -112,13 +117,13 @@ export default function CampaignPage() {
           )}
         />
       ) : (
-        <section className="bg-floor">
-          <div className="mx-auto w-full max-w-[1360px] px-5 py-16 md:px-10">
+        <section className="flex-1 bg-stage">
+          <div className="mx-auto w-full max-w-[1320px] px-5 py-16 md:px-10">
             {error ? (
               <div role="alert">
                 <p className="text-lg font-bold">{say(error)}</p>
                 <button
-                  className={`${button.ink} mt-4`}
+                  className={`${button.primary} mt-4`}
                   onClick={() => {
                     setError("");
                     setAttempt((a) => a + 1);
@@ -128,7 +133,7 @@ export default function CampaignPage() {
                 </button>
               </div>
             ) : (
-              <p role="status" className="display text-[clamp(3.4rem,6vw,5.5rem)]">
+              <p role="status" className="display t1 animate-pulse">
                 {copy.writing}
               </p>
             )}

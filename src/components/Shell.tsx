@@ -1,18 +1,19 @@
 "use client";
 
-// Page frame for the whole app (every screen needs an account):
-// - Artist / Creator: Artists, Events, Dashboard, Offers, Studio.
-// - Business: Artists, Events, Dashboard, Campaigns.
+// Page frame for every signed-in screen: tabs along the top on desktop, a tab bar at the bottom on phones.
+// - Creator: Dashboard, Offers, Requests, Events, Creators.
+// - Business: Dashboard, Campaigns, Creators, Events. Campaigns has its own row of numbered steps.
 // - Developer only: compact mode switcher to preview Developer, Artist, Business, or Client.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { t } from "@/lib/i18n";
 import { usePhrases } from "@/lib/phrases";
 import { useRequireRole, useSession, type Access } from "@/lib/session";
 import { DEV_PROFILE, post, useStore } from "@/lib/store";
 import type { DevView, SessionUser } from "@/lib/types";
 import { LanguageSelect } from "./LanguageSelect";
-import { Wordmark, wrap } from "./ui";
+import { CheckIcon, Thumb, Wordmark, wrap } from "./ui";
 
 export type Step =
   | "artists"
@@ -30,7 +31,7 @@ export type Step =
   | "dev";
 
 const CAMPAIGN_STEPS: Step[] = ["brief", "casting", "campaign", "campaigns"];
-const STUDIO_STEPS: Step[] = ["studio", "requests", "verify"];
+const STUDIO_STEPS: Step[] = ["studio", "requests"];
 
 const ICONS = {
   events: <path d="M4 7h16v12H4zM8 3v4M16 3v4M4 11h16" />,
@@ -42,8 +43,8 @@ const ICONS = {
   verify: <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3zM9.5 12l1.8 1.8L15 10" />,
 } as const;
 
-type Tab = { id: keyof typeof ICONS; label: string; href: string; ready: boolean; active: boolean; badge?: number };
-type SubTab = { id: Step; label: string; href: string; ready: boolean; badge?: number };
+type Tab = { id: keyof typeof ICONS; label: string; href: string; ready: boolean; active: boolean; /** New things to look at. */ badge?: number; /** Just how many there are. */ count?: number };
+type SubTab = { id: Step; label: string; href: string; ready: boolean; done: boolean };
 
 // Literal class names, so Tailwind can see them.
 const COLUMNS: Record<number, string> = {
@@ -69,64 +70,104 @@ export function Shell({ current, role = "business", children }: { current: Step;
   const user = useRequireRole(role);
   const isDevFull = Boolean(session?.isDeveloper && session.devView === "developer");
 
-  const tabs: Tab[] = isDevFull
-    ? [{ id: "verify", label: tr("Review Queue"), href: "/dev", ready: true, active: current === "dev" }]
-    : [
-        { id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" },
-        { id: "events", label: copy.events, href: "/events", ready: true, active: current === "events" },
-      ];
-  let subTabs: SubTab[] = [];
-
+  // Your own work first, then the places to browse.
+  const browse: Tab[] = [
+    { id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" },
+    { id: "events", label: copy.events, href: "/events", ready: true, active: current === "events" },
+  ];
+  const dashboard: Tab = { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" };
   const requestCount = Object.keys(scoutApplications).length;
+
+  let tabs: Tab[] = browse;
+  let steps: SubTab[] = [];
 
   if (isDevFull) {
     // Developer mode shows ONLY the verification queue home; use the top Dev Mode bar to cycle Artist / Business.
+    tabs = [{ id: "verify", label: tr("Review Queue"), href: "/dev", ready: true, active: current === "dev" }];
   } else if (session?.role === "business") {
-    tabs.push(
-      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
+    tabs = [
+      dashboard,
       { id: "campaigns", label: copy.campaigns, href: "/studio/brief", ready: true, active: CAMPAIGN_STEPS.includes(current), badge: unread },
-    );
+      ...browse,
+    ];
     if (CAMPAIGN_STEPS.includes(current)) {
-      subTabs = [
-        { id: "brief", label: copy.brief, href: "/studio/brief", ready: true },
-        { id: "casting", label: copy.casting, href: "/casting", ready: Boolean(brief) },
-        { id: "campaign", label: copy.campaign, href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
-        { id: "campaigns", label: copy.sent, href: "/campaigns", ready: true, badge: unread },
+      steps = [
+        { id: "brief", label: copy.brief, href: "/studio/brief", ready: true, done: Boolean(brief) },
+        { id: "casting", label: copy.casting, href: "/casting", ready: Boolean(brief), done: Boolean(brief) && picked.length > 0 },
+        { id: "campaign", label: copy.campaign, href: "/campaign", ready: Boolean(brief) && picked.length > 0, done: false },
       ];
     }
   } else if (session?.role === "creator") {
-    tabs.push(
-      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
+    tabs = [
+      dashboard,
       { id: "inbox", label: copy.offers, href: "/inbox", ready: true, active: current === "inbox", badge: unread },
-      { id: "studio", label: copy.requests, href: "/studio/requests", ready: true, active: STUDIO_STEPS.includes(current), badge: requestCount },
-    );
+      { id: "studio", label: copy.requests, href: "/studio/requests", ready: true, active: STUDIO_STEPS.includes(current), count: requestCount },
+      ...browse,
+    ];
   }
 
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className="shrink-0">
+      <header className="relative z-40 shrink-0 bg-wall">
         {session?.isDeveloper && <DevModeBar currentView={session.devView ?? "developer"} />}
-        <div className={`${wrap} flex h-16 items-center justify-between gap-4 md:h-20`}>
-          <Wordmark />
-          <nav aria-label={copy.mainLabel} className="hidden gap-5 md:flex lg:gap-8">
-            {tabs.map((tab) => (
-              <TextTab key={tab.id} tab={tab} active={tab.active} className="border-b-[3px] border-transparent py-1 aria-[current=page]:border-ink" />
-            ))}
-          </nav>
+        <div className={`${wrap} flex h-16 items-center justify-between gap-6`}>
+          <div className="flex h-full items-center gap-8 lg:gap-12">
+            <Wordmark />
+            <nav aria-label={copy.mainLabel} className="hidden h-full gap-1 md:flex lg:gap-2">
+              {tabs.map((tab) => (
+                <Link
+                  key={tab.id}
+                  href={tab.href}
+                  aria-current={tab.active ? "page" : undefined}
+                  className="inline-flex h-full items-center gap-2 border-y-4 border-transparent px-2.5 font-semibold whitespace-nowrap text-soft hover:text-ink aria-[current=page]:border-b-ink aria-[current=page]:text-ink lg:px-3"
+                >
+                  {tab.label}
+                  <Badge count={tab.badge} />
+                  {Boolean(tab.count) && <span className="text-sm tabular-nums">{tab.count}</span>}
+                </Link>
+              ))}
+            </nav>
+          </div>
           <Account user={session} onProfile={current === "profile"} />
         </div>
-        {subTabs.length > 0 && (
+        {steps.length > 0 && (
           <nav aria-label={copy.stepsLabel} className="bg-floor">
-            <div className={`${wrap} flex gap-6 overflow-x-auto`}>
-              {subTabs.map((tab) => (
-                <TextTab
-                  key={tab.id}
-                  tab={tab}
-                  active={tab.id === current}
-                  quietBadge={tab.id === "requests"}
-                  className="min-h-11 shrink-0 text-sm aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
-                />
-              ))}
+            <div className={`${wrap} relative flex items-stretch justify-between gap-2 overflow-x-auto [scrollbar-width:none] max-md:text-[0.9rem] md:gap-4`}>
+              <ol className="flex">
+                {steps.map((step, i) => {
+                  const here = step.id === current;
+                  const inner = (
+                    <>
+                      <span className={`flex size-6 shrink-0 items-center justify-center rounded-full text-sm tabular-nums ${here ? "bg-ink text-white" : step.done ? "bg-key text-ink" : "ring-[1.5px] ring-current"}`}>
+                        {step.done && !here ? <CheckIcon className="size-3.5" /> : i + 1}
+                      </span>
+                      {step.label}
+                    </>
+                  );
+                  const cls = "inline-flex min-h-12 items-center gap-1.5 pr-3 font-semibold whitespace-nowrap md:gap-2 md:pr-8";
+                  return (
+                    <li key={step.id}>
+                      {step.ready ? (
+                        <Link href={step.href} aria-current={here ? "step" : undefined} className={`${cls} ${here ? "text-ink" : "text-soft hover:text-ink"}`}>
+                          {inner}
+                        </Link>
+                      ) : (
+                        <span aria-disabled="true" className={`${cls} text-soft/60`}>
+                          {inner}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              <Link
+                href="/campaigns"
+                aria-current={current === "campaigns" ? "page" : undefined}
+                className="inline-flex min-h-12 items-center gap-1.5 font-semibold whitespace-nowrap text-soft hover:text-ink aria-[current=page]:text-ink aria-[current=page]:underline aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+              >
+                {copy.sent}
+                <Badge count={unread} />
+              </Link>
             </div>
           </nav>
         )}
@@ -136,7 +177,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
 
       <nav
         aria-label={copy.mainLabel}
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall pb-[env(safe-area-inset-bottom)] md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 border-t-[1.5px] border-ink bg-wall pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className={`grid h-16 ${COLUMNS[tabs.length] ?? "grid-cols-5"}`}>
           {tabs.map((tab) => {
@@ -189,15 +230,15 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
   return (
     <div className="bg-ink text-white">
       <div className={`${wrap} flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs`}>
-        <span className="font-bold tracking-wide text-key">DEV MODE · regele</span>
+        <span className="font-bold">DEV MODE · regele</span>
         <div className="flex items-center gap-1" role="group" aria-label={tr("Switch developer preview mode")}>
           {DEV_MODES.map((m) => (
             <button
               key={m.id}
               type="button"
               onClick={() => select(m.id)}
-              className={`rounded-full px-3 py-1 font-semibold transition-colors ${
-                currentView === m.id ? "bg-key text-ink" : "text-white/80 hover:bg-white/15 hover:text-white"
+              className={`rounded-md px-3 py-1 font-semibold transition-colors ${
+                currentView === m.id ? "bg-white text-ink" : "text-white/80 hover:bg-white/15 hover:text-white"
               }`}
             >
               {say(m.label)}
@@ -206,27 +247,6 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
         </div>
       </div>
     </div>
-  );
-}
-
-function TextTab({
-  tab,
-  active,
-  className,
-  quietBadge = false,
-}: {
-  tab: { label: string; href: string; ready: boolean; badge?: number };
-  active: boolean;
-  className: string;
-  quietBadge?: boolean;
-}) {
-  const cls = `inline-flex items-center gap-2 font-semibold whitespace-nowrap ${className}`;
-  if (!tab.ready) return <span className={`${cls} text-soft/50`}>{tab.label}</span>;
-  return (
-    <Link href={tab.href} aria-current={active ? "page" : undefined} className={`${cls} text-soft hover:text-ink aria-[current=page]:text-ink`}>
-      {tab.label}
-      {quietBadge ? Boolean(tab.badge) && <span>({tab.badge})</span> : <Badge count={tab.badge} />}
-    </Link>
   );
 }
 
@@ -241,56 +261,86 @@ function Badge({ count, className = "" }: { count?: number; className?: string }
   );
 }
 
-const accountLink =
-  "inline-flex min-h-11 min-w-8 shrink-0 items-center justify-center font-semibold underline decoration-ink/30 decoration-2 underline-offset-4 hover:decoration-ink";
-
+/** Who you are, and the way out. On a menu, so the bar has room to breathe on phones. */
 function Account({ user, onProfile }: { user: SessionUser | null | undefined; onProfile: boolean }) {
+  const { tr } = usePhrases();
   const router = useRouter();
   const { setUser } = useSession();
   const store = useStore();
   const copy = t(store.lang).nav;
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
 
   async function logout() {
+    setOpen(false);
     await post("/api/auth/logout", {}).catch(() => undefined);
     store.clearAccount();
     setUser(null);
     router.replace("/login");
   }
 
+  const item = "flex min-h-11 w-full items-center px-4 text-left font-semibold hover:bg-floor";
+
   return (
-    <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-4">
+    <div className="flex items-center gap-3">
       <LanguageSelect />
       {user === null && (
-        <Link href="/login" className={accountLink}>
+        <Link href="/login" className="inline-flex min-h-11 items-center font-semibold underline decoration-ink/35 decoration-2 underline-offset-4 hover:decoration-ink">
           {copy.logIn}
         </Link>
       )}
       {user && (
-        <>
-          {user.role === "creator" && (user.listed || store.verifiedProfile) ? (
-            <Link href="/profile" aria-current={onProfile ? "page" : undefined} title={user.username} aria-label={copy.myProfile} className={accountLink}>
-              <AccountIcon>{ICONS.artists}</AccountIcon>
-              <span className="max-sm:hidden">{copy.myProfile}</span>
-            </Link>
-          ) : (
-            <span className="truncate text-soft max-sm:hidden">{user.username}</span>
-          )}
-          <button onClick={logout} aria-label={copy.logOut} className={accountLink}>
-            <AccountIcon>
-              <path d="M14 4H5v16h9M10 12h10.5M17 8.5l3.5 3.5-3.5 3.5" />
-            </AccountIcon>
-            <span className="max-sm:hidden">{copy.logOut}</span>
+        <div ref={box} className="relative">
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={tr("Your account, {name}", { name: user.username })}
+            className="flex min-h-11 items-center gap-2 font-semibold"
+          >
+            {user.creatorId ? (
+              <Thumb id={user.creatorId} className="size-10" />
+            ) : (
+              <span className="display flex size-10 items-center justify-center bg-stage text-lg uppercase" aria-hidden="true">
+                {user.username[0]}
+              </span>
+            )}
+            <svg viewBox="0 0 24 24" className={`size-4 transition-transform max-sm:hidden ${open ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M5 9l7 7 7-7" />
+            </svg>
           </button>
-        </>
+          {open && (
+            <div className="absolute top-full right-0 z-50 mt-2 w-60 border-[1.5px] border-ink bg-wall py-1.5">
+              <p className="truncate border-b border-line px-4 pt-1.5 pb-2.5 text-soft">{user.username}</p>
+              {user.role === "creator" && (
+                <Link href="/profile" onClick={() => setOpen(false)} aria-current={onProfile ? "page" : undefined} className={item}>
+                  {copy.myProfile}
+                </Link>
+              )}
+              {user.role === "creator" && !store.verifiedProfile && (
+                <Link href="/verify" onClick={() => setOpen(false)} className={item}>
+                  {copy.getVerified}
+                </Link>
+              )}
+              <button type="button" onClick={logout} className={item}>
+                {copy.logOut}
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </div>
-  );
-}
-
-function AccountIcon({ children }: { children: React.ReactNode }) {
-  return (
-    <svg viewBox="0 0 24 24" className="size-6 sm:hidden" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
-      {children}
-    </svg>
   );
 }

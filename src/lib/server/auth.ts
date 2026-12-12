@@ -3,6 +3,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import type { DevView, Role, SessionUser } from "@/lib/types";
+import { hashPassword } from "./password";
 import * as repo from "./repo";
 
 export const SESSION_COOKIE = "cm_session";
@@ -39,6 +40,18 @@ export async function setDevMode(mode: DevView) {
     path: "/",
     expires,
   });
+}
+
+/** Signs in to the developer account, creating it the first time. False if it couldn't be created. */
+export async function startDeveloperSession(): Promise<boolean> {
+  // Callers check who is asking. The stored password is random: nobody logs in to this account by name.
+  const user =
+    (await repo.findUserByUsername(DEV_ACCOUNT)) ??
+    (await repo.createUser(DEV_ACCOUNT, await hashPassword(randomBytes(32).toString("base64url")), "creator"));
+  if (!user) return false;
+  await startSession(user.id);
+  await setDevMode("developer");
+  return true;
 }
 
 export async function endSession() {

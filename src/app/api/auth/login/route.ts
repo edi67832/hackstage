@@ -1,8 +1,8 @@
 // POST { username, password } → { user }  Signs in.
 // Developer login: username "regele" with the password in DEV_PASSWORD. Without that variable it is off,
 // except on a local dev server, where the password is "stn".
-import { DEV_ACCOUNT, DEV_USERNAME, getUser, setDevMode, startSession } from "@/lib/server/auth";
-import { hashPassword, verifyPassword } from "@/lib/server/password";
+import { DEV_USERNAME, getUser, startDeveloperSession, startSession } from "@/lib/server/auth";
+import { verifyPassword } from "@/lib/server/password";
 import { rateLimit } from "@/lib/server/rate-limit";
 import * as repo from "@/lib/server/repo";
 
@@ -16,15 +16,9 @@ export async function POST(request: Request) {
   const password = typeof body?.password === "string" ? body.password : "";
 
   if (DEV_PASSWORD && username === DEV_USERNAME && password === DEV_PASSWORD) {
-    let devUser = await repo.findUserByUsername(DEV_ACCOUNT);
-    if (!devUser) {
-      devUser = await repo.createUser(DEV_ACCOUNT, await hashPassword(DEV_PASSWORD), "creator");
-    }
-    if (!devUser) {
+    if (!(await startDeveloperSession())) {
       return Response.json({ error: "Could not start developer session." }, { status: 500 });
     }
-    await startSession(devUser.id);
-    await setDevMode("developer");
     return Response.json({ user: await getUser() });
   }
 

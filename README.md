@@ -6,14 +6,18 @@ CREATORMATCH helps brands find the right content creators without hours of searc
 
 ## How it works
 
-Events and artists are open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+The home page (`/`) is open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
 
-**Open to everyone**
+**Home page**
+
+A line-up of creators you can play with: pick a launch, then switch between "size by followers" and "size by fit" and watch who grows. Below it, the same idea as an offer you can answer and the next concerts.
+
+**With any account**
 
 | Screen | Address | What happens |
 |---|---|---|
-| Events | `/` | Concerts with line-ups, artist ratings and demo tickets. |
-| Artists | `/artists` | The cast with their ratings, reviews and stage setup. |
+| Events | `/events` | Concert posters. Open one to see who plays, buy a demo ticket and vote for the opening act. |
+| Creators | `/creators` | The cast with their ratings, reviews and stage setup. |
 
 Tickets, artist verification, pitches to scouts, briefs, accounts, campaigns, offers and posts are all stored in Supabase.
 
@@ -44,7 +48,7 @@ How the numbers get in: after accepting, a creator opens the offer and clicks **
 |---|---|---|
 | Offers | `/inbox` | Every offer sent to this creator. The Offers tab (and the browser tab title) shows a red count for unread offers. |
 | One offer | `/inbox/<id>` | The fee, whether it matches their usual rate, and ideas in their style. They can accept, suggest a change or decline, and change their answer later. |
-| Profile | `/profile` | What businesses match against. New creators fill it in once before they show up in casting. |
+| Profile | `/profile` | What businesses match against. New creators fill it in once before they show up in casting. Creators also put together their own character here; the parts and colours are in `src/data/looks.ts`. |
 | Get verified | `/verify` | A short form about their sound and following. It's a demo: nothing is checked. It unlocks the Studio. |
 | Studio | `/studio`, `/studio/requests` | Open slots at concerts, with the scout's contact. Creators send a pitch and follow it under Requests. |
 
@@ -56,7 +60,7 @@ The 20 seeded creators are fictional, and so are their numbers.
 
 ### Test accounts
 
-The first time the app runs it creates `data/db.json` with these accounts:
+The first time the app runs it fills an empty database with these accounts:
 
 | Account | Username | Password |
 |---|---|---|
@@ -64,13 +68,15 @@ The first time the app runs it creates `data/db.json` with these accounts:
 | Two more demo businesses | `vela.drinks`, `urban.thread` | `business123` |
 | Each of the 20 creators | first name and last name with a dot, no accents: `robert.ilie`, `daria.popescu`, `rares.costache`, `teodora.lazar`… | `creator123` |
 
-The file also gets six months of fictional history (campaigns, posts, views and revenue, marked `demo` in the file), so the dashboards have past months to show. It's made in `src/lib/server/history.ts`, and the numbers behind the dashboards are worked out in `src/lib/server/stats.ts`.
+It also adds six months of fictional history (campaigns, posts, views and revenue, marked `demo`), so the dashboards have past months to show. It's made in `src/lib/server/history.ts`, and the numbers behind the dashboards are worked out in `src/lib/server/stats.ts`.
 
-To test both sides at once, use a normal window for the business and a private window for a creator. To start over, stop the server, delete `data/db.json` and start it again.
+To test both sides at once, use a normal window for the business and a private window for a creator. To start over, stop the server, delete `data/local-db.json` and start it again.
 
 ### Where the data lives
 
-All accounts, sessions, creator profiles, briefs, sent campaigns, offers, posts, revenue, event tickets, artist verifications and scout interview pitches are stored in **Supabase (PostgreSQL)**.
+**On your own computer** you need nothing: without Supabase keys, `npm run dev` keeps everything in `data/local-db.json` (git-ignored, see `src/lib/server/local-db.ts`). The login page then also has an **Enter as developer** button that needs no password. Both are off in production and as soon as keys are set.
+
+**Online**, all accounts, sessions, creator profiles, briefs, sent campaigns, offers, posts, revenue, event tickets, artist verifications and scout interview pitches are stored in **Supabase (PostgreSQL)**.
 
 1. Copy `.env.example` to `.env.local` (git-ignored) and set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
 2. Run [`supabase/schema.sql`](supabase/schema.sql) once in your Supabase SQL Editor to create the tables.
@@ -89,7 +95,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and log in with a test account. As a business, go to **Campaigns** and click **Fill in an example** for a ready-made brief.
+Open http://localhost:3000 and click **Enter as developer** on the login page, or log in with a test account. As a business, go to **Campaigns** and click **Fill in an example** for a ready-made brief.
 
 To see the phone layout, open http://localhost:3000/preview. It shows any page inside phone frames.
 
@@ -122,6 +128,9 @@ AI reads the brief and writes the words. It never changes a score.
 | To change | Go to |
 |---|---|
 | Colours and type | `src/app/globals.css` |
+| The home page, and the launches it shows | `src/components/Landing.tsx`, `src/data/launches.ts` |
+| The line-up where size means fit | `src/components/Lineup.tsx` |
+| Buttons, page titles and other small pieces | `src/components/ui.tsx` |
 | Creators and their numbers | `src/data/creators.ts` |
 | How creators are drawn, and backdrop colours | `src/data/looks.ts` |
 | Screens | `src/app/` |
@@ -133,6 +142,13 @@ AI reads the brief and writes the words. It never changes a score.
 | Login checks for API routes | `src/lib/server/auth.ts` |
 
 Built with React, Next.js 16, TypeScript and Tailwind CSS 4. The business's draft brief lives in the browser tab until its offers are sent.
+
+## Design rules
+
+- **Size means fit.** People stand bigger, and their names get wider, the better they match. Never make someone big for another reason.
+- **Green means yes.** It marks a good fit, a pick or an accepted offer, and nothing else. Buttons are ink.
+- **Marigold is the stage.** Use it for the one area that needs attention on a screen.
+- Lists are rows with lines between them, not cards inside cards.
 
 ## Branches
 

@@ -82,14 +82,18 @@ export function deliverablesFor(c: Creator): string[] {
   return [main, stories];
 }
 
+export function pitchFor(brief: Brief, c: Creator): string {
+  const [firstName] = c.name.split(" ");
+  return `Hi ${firstName}, ${brief.brand} is launching ${brief.product} and your fans are exactly who it's for. We'd love it in your style, not ours. Here are a few starting points. Change anything.`;
+}
+
 export function fallbackOffer(brief: Brief, c: Creator): Offer {
   const fee = offerFee(brief, c);
-  const [firstName] = c.name.split(" ");
   return {
     creatorId: c.id,
     fee,
     fairness: fee >= c.fee ? (fee > c.fee ? "above" : "fair") : "below",
-    pitch: `Hi ${firstName}, ${brief.brand} is launching ${brief.product} and your fans are exactly who it's for. We'd love it in your style, not ours. Here are a few starting points. Change anything.`,
+    pitch: pitchFor(brief, c),
     ideas: ideasFor(c, brief),
     deliverables: deliverablesFor(c),
     postBy: dateFrom(launchStart(), 7),

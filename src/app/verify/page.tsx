@@ -6,8 +6,7 @@
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
-import { VerifiedBadge, button, wrap } from "@/components/ui";
-import { PAPERS } from "@/data/looks";
+import { PageTitle, button, chip, textLink, wrap } from "@/components/ui";
 import { VIBE_LABEL } from "@/lib/i18n";
 import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
@@ -125,262 +124,148 @@ export default function VerifyPage() {
     }
   }
 
+  const label = "block font-semibold";
+  const optional = <span className="font-normal text-soft"> {tr("(optional)")}</span>;
+
   return (
     <Shell current="verify" role="creator">
-      <section style={{ ["--paper" as string]: PAPERS.lilac }} className="bg-[#c2aeea]">
-        <div className="roll" />
-        <div className={`${wrap} py-10 md:py-14`}>
-          <div className="max-w-2xl">
-            <VerifiedBadge label={tr("Creator verification")} />
-            <h1 className="display mt-3 text-[clamp(3rem,6.5vw,5.4rem)]">
-              {tr("Prove your craft. Get verified.")}
-            </h1>
-            <p className="mt-4 leading-relaxed text-ink/85 md:text-lg">
-              {tr("To get in front of scouts and businesses, verify your Spotify presence and local traction.")}
-            </p>
-          </div>
-        </div>
-      </section>
+      <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
+        <div className="grid gap-x-20 gap-y-12 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+          <div>
+            <PageTitle title={tr("Get verified")}>{tr("Show scouts and brands that your music and your audience are real.")}</PageTitle>
+            <button type="button" onClick={fillExample} className={`${textLink} mt-3 min-h-11`}>
+              {tr("Fill in an example")}
+            </button>
 
-      <div className={`${wrap} py-10 md:py-14`}>
-        <div className="grid gap-10 lg:grid-cols-[1.2fr_0.8fr]">
-          <form
-            onSubmit={handleSubmit}
-            noValidate={isDevOverride}
-            className="space-y-6 rounded-2xl border border-line bg-wall p-6 md:p-8"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+            <form onSubmit={handleSubmit} noValidate={isDevOverride} className="mt-6 space-y-12">
+              <section aria-labelledby="act" className="space-y-5 border-t-2 border-ink pt-5">
+                <h2 id="act" className="display t3">
+                  {tr("Your act")}
+                </h2>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className={label}>
+                    {tr("Creator or team name")}
+                    <input required value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("e.g. Selly & Global Records")} className="field mt-1.5" />
+                  </label>
+                  <label className={label}>
+                    {tr("Social handle")}
+                    <input required value={handle} onChange={(e) => setHandle(e.target.value)} placeholder="@yourhandle" className="field mt-1.5" />
+                  </label>
+                  <label className={`${label} sm:col-span-2`}>
+                    {tr("What you do")}
+                    <input required value={specialization} onChange={(e) => setSpecialization(e.target.value)} placeholder={tr("e.g. Guitar & vocals, DJ & live synth")} className="field mt-1.5" />
+                  </label>
+                  <label className={label}>
+                    {tr("Stage setup")}
+                    <select value={setup} onChange={(e) => setSetup(e.target.value)} className="field mt-1.5">
+                      {SETUPS.map((s) => (
+                        <option key={s} value={s}>
+                          {say(s)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className={label}>
+                    {tr("City")}
+                    <input required value={city} onChange={(e) => setCity(e.target.value)} placeholder={tr("Bucharest")} className="field mt-1.5" />
+                  </label>
+                </div>
+                <fieldset>
+                  <legend className="font-semibold">{tr("Your sound & scene (pick up to 4)")}</legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {GENRE_INTERESTS.map((g) => (
+                      <button key={g.id} type="button" aria-pressed={interests.includes(g.id)} onClick={() => toggleInterest(g.id)} className={chip}>
+                        {say(g.label)}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend className="font-semibold">{tr("Stage vibe (pick up to 3)")}</legend>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {VIBE_OPTIONS.map((v) => (
+                      <button key={v} type="button" aria-pressed={vibe.includes(v)} onClick={() => toggleVibe(v)} className={chip}>
+                        {VIBE_LABEL[lang][v]}
+                      </button>
+                    ))}
+                  </div>
+                </fieldset>
+              </section>
+
+              <section aria-labelledby="proof" className="space-y-5 border-t-2 border-ink pt-5">
+                <h2 id="proof" className="display t3">
+                  {tr("Your proof")}
+                </h2>
+                <label className={label}>
+                  {tr("Spotify or streaming profile URL")}
+                  <input required value={spotifyUrl} onChange={(e) => setSpotifyUrl(e.target.value)} placeholder="https://open.spotify.com/artist/..." className="field mt-1.5" />
+                </label>
+                <label className={label}>
+                  {tr("Where people already know you")}
+                  <textarea
+                    required
+                    rows={2}
+                    value={localBuzz}
+                    onChange={(e) => setLocalBuzz(e.target.value)}
+                    placeholder={tr("e.g. Known across our university & played 3 packed local club warmups...")}
+                    className="field mt-1.5 resize-none"
+                  />
+                </label>
+                <label className={label}>
+                  {tr("Live demo / track title")}
+                  <input required value={demoTitle} onChange={(e) => setDemoTitle(e.target.value)} placeholder={tr("e.g. Midnight Tram (Live Session)")} className="field mt-1.5" />
+                </label>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className={label}>
+                    {tr("Spotify listeners/mo")}
+                    {optional}
+                    <input type="number" inputMode="numeric" min={0} value={spotifyListeners} onChange={(e) => setSpotifyListeners(e.target.value)} placeholder={tr("e.g. 4200")} className="field mt-1.5" />
+                  </label>
+                  <label className={label}>
+                    {tr("Usual fee (€)")}
+                    {optional}
+                    <input type="number" inputMode="numeric" min={50} value={fee} onChange={(e) => setFee(e.target.value)} placeholder={tr("e.g. 400")} className="field mt-1.5" />
+                  </label>
+                </div>
+                <label className={label}>
+                  {tr("Short creator bio")}
+                  {optional}
+                  <input value={bio} onChange={(e) => setBio(e.target.value)} placeholder={tr("One sentence about your live energy")} className="field mt-1.5" />
+                </label>
+              </section>
+
               <div>
-                <h2 className="text-xl font-bold">{tr("Creator verification form")}</h2>
-                <p className="text-sm text-soft">{tr("Takes 30 seconds — scouts review these exact details.")}</p>
-              </div>
-              <button
-                type="button"
-                onClick={fillExample}
-                className="rounded-full bg-floor px-4 py-2 text-xs font-bold text-ink hover:bg-key"
-              >
-                {tr("Fill in an example creator")}
-              </button>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={tr("Creator or team name")} required>
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder={tr("e.g. Selly & Global Records")}
-                  className={inputCls}
-                />
-              </Field>
-              <Field label={tr("Social handle")} required>
-                <input
-                  required
-                  value={handle}
-                  onChange={(e) => setHandle(e.target.value)}
-                  placeholder="@yourhandle"
-                  className={inputCls}
-                />
-              </Field>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={tr("Specialization (instrument / style)")} required>
-                <input
-                  required
-                  value={specialization}
-                  onChange={(e) => setSpecialization(e.target.value)}
-                  placeholder={tr("e.g. Guitar & vocals, DJ & live synth")}
-                  className={inputCls}
-                />
-              </Field>
-              <Field label={tr("Stage setup")}>
-                <select value={setup} onChange={(e) => setSetup(e.target.value)} className={inputCls}>
-                  {SETUPS.map((s) => (
-                    <option key={s} value={s}>
-                      {say(s)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={tr("City")} required>
-                <input
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder={tr("Bucharest")}
-                  className={inputCls}
-                />
-              </Field>
-              <Field label={tr("Spotify monthly listeners")}>
-                <input
-                  type="number"
-                  min={0}
-                  value={spotifyListeners}
-                  onChange={(e) => setSpotifyListeners(e.target.value)}
-                  placeholder={tr("e.g. 4200")}
-                  className={inputCls}
-                />
-              </Field>
-              <Field label={tr("Usual opening fee (€)")}>
-                <input
-                  type="number"
-                  min={50}
-                  value={fee}
-                  onChange={(e) => setFee(e.target.value)}
-                  placeholder={tr("e.g. 400")}
-                  className={inputCls}
-                />
-              </Field>
-            </div>
-
-            <Field label={tr("Spotify or streaming profile URL")} required>
-              <input
-                required
-                value={spotifyUrl}
-                onChange={(e) => setSpotifyUrl(e.target.value)}
-                placeholder="https://open.spotify.com/artist/..."
-                className={inputCls}
-              />
-            </Field>
-
-            <Field label={tr("Local buzz & proof (school, campus, clubs, local scene)")} required>
-              <textarea
-                required
-                rows={2}
-                value={localBuzz}
-                onChange={(e) => setLocalBuzz(e.target.value)}
-                placeholder={tr("e.g. Known across our university & played 3 packed local club warmups...")}
-                className={`${inputCls} resize-none`}
-              />
-            </Field>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field label={tr("Live demo / track title")} required>
-                <input
-                  required
-                  value={demoTitle}
-                  onChange={(e) => setDemoTitle(e.target.value)}
-                  placeholder={tr("e.g. Midnight Tram (Live Session)")}
-                  className={inputCls}
-                />
-              </Field>
-              <Field label={tr("Short creator bio")}>
-                <input
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  placeholder={tr("One sentence about your live energy")}
-                  className={inputCls}
-                />
-              </Field>
-            </div>
-
-            <div>
-              <p className="text-sm font-bold">{tr("Your sound & scene (pick up to 4)")}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {GENRE_INTERESTS.map((g) => {
-                  const active = interests.includes(g.id);
-                  return (
-                    <button
-                      key={g.id}
-                      type="button"
-                      onClick={() => toggleInterest(g.id)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold ${
-                        active ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line"
-                      }`}
-                    >
-                      {say(g.label)}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <p className="text-sm font-bold">{tr("Stage vibe (pick up to 3)")}</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {VIBE_OPTIONS.map((v) => {
-                  const active = vibe.includes(v);
-                  return (
-                    <button
-                      key={v}
-                      type="button"
-                      onClick={() => toggleVibe(v)}
-                      className={`rounded-full px-3.5 py-1.5 text-xs font-semibold capitalize ${
-                        active ? "bg-key text-ink" : "bg-floor text-ink hover:bg-line"
-                      }`}
-                    >
-                      {VIBE_LABEL[lang][v]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="pt-2">
-              {error && <p className="mb-3 text-sm font-semibold text-alert">{say(error)}</p>}
-              <button type="submit" disabled={checking} className={`${button.primary} w-full`}>
-                {checking
-                  ? tr("Verifying Spotify & local proof…")
-                  : isDevOverride
-                    ? tr("Enter Developer Artist Studio →")
-                    : tr("Verify my creator profile")}
-              </button>
-            </div>
-          </form>
-
-          {/* Right sidebar: what verification unlocks */}
-          <aside className="space-y-5">
-            <div className="rounded-2xl bg-floor p-6">
-              <h2 className="display text-3xl">{tr("What unlocks after verification")}</h2>
-              <ul className="mt-4 space-y-3 text-sm leading-relaxed">
-                <li className="rounded-xl bg-wall p-4">
-                  <p className="font-bold">{tr("1. Verified badge on the public directory")}</p>
-                  <p className="mt-1 text-soft">
-                    {tr("Clients and scouts see your specialization, setup, Spotify proof, and verified status.")}
+                {error && (
+                  <p role="alert" className="mb-4 font-semibold text-alert">
+                    {say(error)}
                   </p>
-                </li>
-                <li className="rounded-xl bg-wall p-4">
-                  <p className="font-bold">{tr("2. Scout Interviews for Opening Acts")}</p>
-                  <p className="mt-1 text-soft">
-                    {tr("Every headliner has a scout. Interview directly for concert opening slots — when you accept an offer, you appear live on the event's public lineup.")}
-                  </p>
-                </li>
-                <li className="rounded-xl bg-wall p-4">
-                  <p className="font-bold">{tr("3. Offers from brands too")}</p>
-                  <p className="mt-1 text-soft">
-                    {tr("The same account gets paid offers from brands. Fill in your profile so they can cast you, and keep buying concert tickets as usual.")}
-                  </p>
-                </li>
-              </ul>
-            </div>
+                )}
+                <button type="submit" disabled={checking} className={`${button.primary} max-md:w-full`}>
+                  {checking ? tr("Checking…") : tr("Get verified")}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <aside className="bg-stage p-6 md:p-8 lg:sticky lg:top-24 lg:self-start">
+            <h2 className="display t2">{tr("What you get")}</h2>
+            <dl className="mt-6 space-y-5 leading-relaxed">
+              <div>
+                <dt className="text-lg font-bold">{tr("A badge on your profile")}</dt>
+                <dd>{tr("Scouts and brands see that you are who you say you are.")}</dd>
+              </div>
+              <div>
+                <dt className="text-lg font-bold">{tr("A way onto bigger stages")}</dt>
+                <dd>{tr("Pitch to the scouts of touring acts for their opening slots.")}</dd>
+              </div>
+              <div>
+                <dt className="text-lg font-bold">{tr("Paid offers from brands")}</dt>
+                <dd>{tr("Fill in your profile too, so brands can cast you.")}</dd>
+              </div>
+            </dl>
           </aside>
         </div>
       </div>
     </Shell>
-  );
-}
-
-const inputCls =
-  "mt-1.5 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3.5 py-2.5 text-sm placeholder:text-soft/75 focus:border-ink focus:outline-none";
-
-function Field({
-  label,
-  required,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block text-sm font-bold">
-      {label}
-      {required && <span className="text-alert"> *</span>}
-      {children}
-    </label>
   );
 }

@@ -6,11 +6,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Shell } from "@/components/Shell";
-import { Thumb, VerifiedBadge, button, textLink, wrap } from "@/components/ui";
+import { PageTitle, Thumb, button, textLink, wrap } from "@/components/ui";
 import { getCreator } from "@/data/creators";
 import { getEvent } from "@/data/events";
-import { euro, formatFollowers } from "@/lib/format";
-import { usePhrases } from "@/lib/phrases";
+import { euro } from "@/lib/format";
+import { usePhrases, type Phrase } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { ScoutApplication } from "@/lib/types";
 
@@ -33,17 +33,11 @@ export default function StudioRequestsPage() {
   if (!profile) {
     return (
       <Shell current="requests" role="creator">
-        <div className={`${wrap} py-16 text-center`}>
-          <h1 className="display text-4xl">{tr("Messages & Requests are for verified creators")}</h1>
-          <p className="mt-3 text-soft">{tr("Verify your creator profile first to send and track scout interview requests.")}</p>
-          <div className="mt-6 flex justify-center gap-3">
-            <Link href="/verify" className={button.primary}>
-              {tr("Get verified")}
-            </Link>
-            <Link href="/dashboard" className={button.quiet}>
-              {tr("Back to Dashboard")}
-            </Link>
-          </div>
+        <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
+          <PageTitle title={tr("Get verified first")}>{tr("Scouts only hear from verified creators. It takes a couple of minutes.")}</PageTitle>
+          <Link href="/verify" className={`${button.primary} mt-7`}>
+            {tr("Get verified")}
+          </Link>
         </div>
       </Shell>
     );
@@ -51,238 +45,161 @@ export default function StudioRequestsPage() {
 
   return (
     <Shell current="requests" role="creator">
-      <div className={`${wrap} py-10 md:py-14`}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <VerifiedBadge label={tr("Creator Inbox")} />
-            <h1 className="display mt-3 text-[clamp(2.8rem,5.5vw,4.6rem)]">{tr("Messages & Requests")}</h1>
-            <p className="mt-2 max-w-[58ch] text-soft">
-              {tr("Every in-person interview pitch you've sent to headliners' scouts. Use their email or phone to plan a quick Zoom and schedule the physical audition.")}
-            </p>
-          </div>
-          <Link href="/creators" className={button.quiet}>
-            {tr("Browse creators & scouts")}
-          </Link>
-        </div>
+      <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
+        <PageTitle
+          title={tr("Your pitches")}
+          aside={
+            requests.length > 0 && (
+              <Link href="/creators" className={button.quiet}>
+                {tr("Pitch another act")}
+              </Link>
+            )
+          }
+        >
+          {requests.length === 0
+            ? tr("Open a creator, find their scout, and ask to open their show. Your pitches and the answers land here.")
+            : tr("Write or call the scout to set up the audition, then tell us how it went.")}
+        </PageTitle>
 
         {requests.length === 0 ? (
-          <div className="mt-10 rounded-2xl border border-dashed border-line bg-floor/50 p-10 text-center">
-            <p className="text-lg font-bold">{tr("No interview requests sent yet")}</p>
-            <p className="mt-2 text-sm text-soft">
-              {tr("Pick a verified creator and send your first pitch with your verified creator profile.")}
-            </p>
-            <Link href="/creators" className={`${button.primary} mt-6`}>
-              {tr("Browse creators & scouts")}
-            </Link>
-          </div>
+          <Link href="/creators" className={`${button.primary} mt-7`}>
+            {tr("Find an act to open for")}
+          </Link>
         ) : (
-          <div className="mt-8 space-y-6">
+          <ul className="mt-10 border-t-2 border-ink">
             {requests.map((app) => {
               const ev = getEvent(app.eventId);
               const slot = ev?.scoutSlot;
               const headliner = ev ? getCreator(ev.headlinerId) : undefined;
               if (!ev || !slot) return null;
+              const scout = slot.scoutName.split(" ")[0];
+              const answer = (status: ScoutApplication["status"], note?: string) => store.respondToScoutOffer(ev.id, status, note);
 
               return (
-                <article key={app.eventId} className="overflow-hidden rounded-2xl border border-line bg-wall">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-floor/50 p-5 md:p-6">
-                    <div className="flex items-start gap-4">
-                      {headliner && <Thumb id={headliner.id} className="size-14 rounded-xl" />}
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-soft">
-                          {day(ev.date)} · {ev.venue}, {say(ev.city)}
-                        </p>
-                        <h2 className="display mt-1 text-3xl">{ev.title}</h2>
-                        <p className="mt-0.5 text-sm font-semibold">
-                          {tr("Scout:")} {slot.scoutName} ({say(slot.scoutTeam)}) · {say(slot.roleTitle)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex flex-col items-end gap-1.5">
-                      <StatusBadge status={app.status} />
-                      <span className="text-xs font-semibold text-soft">
-                        {tr("Sent {date} · {score}/100 fit", { date: day(app.submittedAt), score: app.fitScore })}
-                      </span>
+                <li key={app.eventId} className="grid gap-x-12 gap-y-7 border-b border-line py-8 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+                  <div className="flex gap-5">
+                    {headliner && <Thumb id={headliner.id} className="size-16 md:size-28" />}
+                    <div className="min-w-0">
+                      <p className="font-semibold">{tr(STATUS[app.status])}</p>
+                      <h2 className="display t2 mt-1">{ev.title}</h2>
+                      <p className="mt-2 text-soft">
+                        {day(ev.date)}, {ev.venue}, {say(ev.city)}
+                      </p>
+                      <p className="mt-1">
+                        {say(slot.roleTitle)}, {say(slot.setLength)}, <strong>{euro(app.offerFee)}</strong>
+                      </p>
+                      <blockquote className="mt-5 max-w-[60ch] border-l-4 border-stage pl-4 leading-relaxed">{app.pitch}</blockquote>
+                      <p className="mt-2 text-soft">{tr("Sent on {date}", { date: day(app.submittedAt) })}</p>
                     </div>
                   </div>
 
-                  <div className="grid gap-6 p-5 md:p-6 lg:grid-cols-[1.25fr_0.75fr]">
-                    <div className="space-y-4">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wide text-soft">{tr("Your opening message")}</p>
-                        <blockquote className="mt-1.5 rounded-xl bg-floor p-4 text-sm leading-relaxed">
-                          &ldquo;{app.pitch}&rdquo;
-                        </blockquote>
-                      </div>
-
-                      {app.attachedProfile && (
-                        <div className="rounded-xl border border-line p-4 text-xs">
-                          <p className="font-bold text-ink">{tr("Attached public creator card")}</p>
-                          <p className="mt-1 text-soft">
-                            <strong>{app.attachedProfile.name}</strong> ({app.attachedProfile.handle}) ·{" "}
-                            {say(app.attachedProfile.specialization)} · {say(app.attachedProfile.setup)} ·{" "}
-                            {say(app.attachedProfile.city)} ·{" "}
-                            {formatFollowers(app.attachedProfile.spotifyListeners)} {tr("Spotify/mo")} · {tr("Demo:")}{" "}
-                            {app.attachedProfile.demoTitle}
-                          </p>
-                        </div>
-                      )}
-
-                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs">
-                        <span className="font-bold text-soft">{tr("Schedule physical interview / Zoom:")}</span>
+                  <div className="space-y-6">
+                    <div>
+                      <h3 className="display t3">{tr("Talk to {scout}", { scout })}</h3>
+                      <p className="mt-1 text-soft">
+                        {slot.scoutName}, {say(slot.scoutTeam)}
+                      </p>
+                      <div className="mt-3 flex flex-wrap gap-2">
                         <a
                           href={`mailto:${slot.scoutEmail}?subject=${encodeURIComponent(tr("In-person audition: {name} for {event}", { name: profile.name, event: ev.title }))}`}
-                          className="rounded-full bg-ink px-3.5 py-1.5 font-semibold text-white"
+                          className={`${app.status === "requested" ? button.primary : button.quiet} ${button.small}`}
                         >
-                          {tr("Email")} {slot.scoutEmail}
+                          {tr("Email {scout}", { scout })}
                         </a>
-                        <a
-                          href={`tel:${slot.scoutPhone.replace(/\s+/g, "")}`}
-                          className="rounded-full border border-ink/25 px-3.5 py-1.5 font-semibold text-ink tabular-nums hover:border-ink"
-                        >
+                        <a href={`tel:${slot.scoutPhone.replace(/\s+/g, "")}`} className={`${button.quiet} ${button.small} tabular-nums`}>
                           {tr("Call")} {slot.scoutPhone}
                         </a>
-                        <button
-                          type="button"
-                          onClick={() => copyContact(`req-${ev.id}`, `${slot.scoutEmail} | ${slot.scoutPhone}`)}
-                          className="rounded-full bg-floor px-3 py-1.5 font-semibold hover:bg-key"
-                        >
-                          {copiedKey === `req-${ev.id}` ? tr("Copied!") : tr("Copy both")}
+                        <button type="button" onClick={() => copyContact(ev.id, `${slot.scoutEmail} | ${slot.scoutPhone}`)} className={`${textLink} min-h-11 px-2`}>
+                          {copiedKey === ev.id ? tr("Copied!") : tr("Copy both")}
                         </button>
                       </div>
                     </div>
 
-                    {/* Right box: slot fee & status actions after scout replies */}
-                    <div className="rounded-xl bg-floor p-4">
-                      <p className="text-xs font-bold uppercase tracking-wide text-soft">{tr("Opening Slot Terms")}</p>
-                      <p className="display mt-1 text-4xl">{euro(app.offerFee)}</p>
-                      <p className="mt-1 text-xs text-soft">{tr("Set:")} {say(slot.setLength)}</p>
-
-                      {app.status === "accepted" ? (
-                        <div className="mt-4 rounded-lg bg-key p-3 text-sm">
-                          <p className="font-bold">{tr("Confirmed on public lineup!")}</p>
-                          <p className="mt-0.5 text-xs">
-                            {rich("Visitors now see **{name}** listed as a confirmed opening act on {event}.", {
-                              name: profile.name,
-                              event: ev.title,
-                            })}
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-4 text-xs">
-                            <button
-                              type="button"
-                              onClick={() => store.respondToScoutOffer(ev.id, "requested")}
-                              className={textLink}
-                            >
-                              {tr("Undo")}
-                            </button>
-                          </div>
-                        </div>
-                      ) : app.status === "suggested" ? (
-                        <div className="mt-4 rounded-lg bg-wall p-3 text-sm">
-                          <p className="font-bold">{tr("Follow-up note saved")}</p>
-                          {app.counterNote && <p className="mt-1 text-xs text-soft">&ldquo;{app.counterNote}&rdquo;</p>}
-                          <button
-                            type="button"
-                            onClick={() => store.respondToScoutOffer(ev.id, "requested")}
-                            className={`${textLink} mt-2 text-xs`}
-                          >
-                            {tr("Update status")}
-                          </button>
-                        </div>
-                      ) : app.status === "declined" ? (
-                        <div className="mt-4 rounded-lg bg-wall p-3 text-sm">
-                          <p className="font-bold">{tr("Request withdrawn")}</p>
-                          <button
-                            type="button"
-                            onClick={() => store.respondToScoutOffer(ev.id, "requested")}
-                            className={`${textLink} mt-1 text-xs`}
-                          >
-                            {tr("Reopen request")}
-                          </button>
-                        </div>
-                      ) : suggestingFor === ev.id ? (
-                        <form
-                          className="mt-3 space-y-2"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            store.respondToScoutOffer(ev.id, "suggested", counterNote);
-                            setSuggestingFor(null);
-                            setCounterNote("");
-                          }}
-                        >
+                    {app.status === "accepted" ? (
+                      <div className="bg-key p-5">
+                        <p className="display t3">{tr("You're on the bill")}</p>
+                        <p className="mt-1.5">
+                          {rich("Everyone now sees **{name}** opening {event}.", { name: profile.name, event: ev.title })}
+                        </p>
+                        <button type="button" onClick={() => answer("requested")} className={`${textLink} min-h-11`}>
+                          {tr("Undo")}
+                        </button>
+                      </div>
+                    ) : app.status === "suggested" ? (
+                      <div className="bg-floor p-5">
+                        <p className="font-bold">{tr("Your note")}</p>
+                        {app.counterNote && <p className="mt-1">{app.counterNote}</p>}
+                        <button type="button" onClick={() => answer("requested")} className={`${textLink} min-h-11`}>
+                          {tr("Update status")}
+                        </button>
+                      </div>
+                    ) : app.status === "declined" ? (
+                      <div className="bg-floor p-5">
+                        <p className="font-bold">{tr("You withdrew this pitch")}</p>
+                        <button type="button" onClick={() => answer("requested")} className={`${textLink} min-h-11`}>
+                          {tr("Reopen request")}
+                        </button>
+                      </div>
+                    ) : suggestingFor === ev.id ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          answer("suggested", counterNote);
+                          setSuggestingFor(null);
+                          setCounterNote("");
+                        }}
+                      >
+                        <label className="block font-semibold">
+                          {tr("Your note")}
                           <textarea
                             required
-                            rows={2}
+                            autoFocus
+                            rows={3}
                             value={counterNote}
                             onChange={(e) => setCounterNote(e.target.value)}
                             placeholder={tr("e.g. Proposed Tuesday 18:00 Zoom to set up the physical audition.")}
-                            className="block w-full resize-none rounded-lg border border-ink/25 bg-wall p-2.5 text-xs focus:border-ink focus:outline-none"
+                            className="field mt-1.5 resize-none"
                           />
-                          <div className="flex gap-2">
-                            <button type="submit" className={`${button.primary} min-h-9 flex-1 px-3 text-xs`}>
-                              {tr("Save note")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSuggestingFor(null)}
-                              className={`${button.quiet} min-h-9 px-3 text-xs`}
-                            >
-                              {tr("Cancel")}
-                            </button>
-                          </div>
-                        </form>
-                      ) : (
-                        <div className="mt-4 space-y-2">
-                          <p className="text-xs text-soft">
-                            {tr("Once {scout} approves you after the physical interview:", { scout: slot.scoutName.split(" ")[0] })}
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              onClick={() => store.respondToScoutOffer(ev.id, "accepted")}
-                              className={`${button.primary} min-h-10 flex-1 px-3 text-xs`}
-                            >
-                              {tr("Confirm opening act")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setSuggestingFor(ev.id)}
-                              className={`${button.quiet} min-h-10 px-3 text-xs`}
-                            >
-                              {tr("Add note")}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => store.respondToScoutOffer(ev.id, "declined")}
-                              className={`${button.quiet} min-h-10 px-3 text-xs`}
-                            >
-                              {tr("Withdraw")}
-                            </button>
-                          </div>
+                        </label>
+                        <div className="mt-3 flex gap-2">
+                          <button type="submit" className={`${button.primary} ${button.small}`}>
+                            {tr("Save note")}
+                          </button>
+                          <button type="button" onClick={() => setSuggestingFor(null)} className={`${button.quiet} ${button.small}`}>
+                            {tr("Cancel")}
+                          </button>
                         </div>
-                      )}
-                    </div>
+                      </form>
+                    ) : (
+                      <div>
+                        <h3 className="display t3">{tr("How did it go?")}</h3>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <button type="button" onClick={() => answer("accepted")} className={`${button.yes} ${button.small}`}>
+                            {tr("{scout} said yes", { scout })}
+                          </button>
+                          <button type="button" onClick={() => setSuggestingFor(ev.id)} className={`${button.quiet} ${button.small}`}>
+                            {tr("Add note")}
+                          </button>
+                          <button type="button" onClick={() => answer("declined")} className={`${button.quiet} ${button.small}`}>
+                            {tr("Withdraw")}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </div>
     </Shell>
   );
 }
 
-function StatusBadge({ status }: { status: ScoutApplication["status"] }) {
-  const { tr } = usePhrases();
-  if (status === "accepted") {
-    return <span className="rounded-full bg-key px-3.5 py-1 text-xs font-bold text-ink">{tr("Confirmed on lineup")}</span>;
-  }
-  if (status === "suggested") {
-    return <span className="rounded-full bg-ink px-3.5 py-1 text-xs font-bold text-white">{tr("Follow-up sent")}</span>;
-  }
-  if (status === "declined") {
-    return <span className="rounded-full bg-floor px-3.5 py-1 text-xs font-bold text-soft">{tr("Withdrawn")}</span>;
-  }
-  return <span className="rounded-full bg-key/40 px-3.5 py-1 text-xs font-bold text-ink">{tr("Interview requested")}</span>;
-}
+const STATUS: Record<ScoutApplication["status"], Phrase> = {
+  requested: "Waiting for the scout",
+  suggested: "Follow-up sent",
+  accepted: "Confirmed on lineup",
+  declined: "Withdrawn",
+};

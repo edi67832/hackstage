@@ -1,20 +1,25 @@
 @import "tailwindcss";
 
 /*
-  CREATORMATCH design tokens. The look is a photo studio on casting day:
-  white walls, people on coloured backdrop paper, and chroma-key green
-  for anything you can act on. Change a colour here and every screen follows.
-  Backdrop paper colours live in src/data/looks.ts, next to the portraits.
+  CREATORMATCH design tokens. The look is a photo studio on casting day.
+  - Backdrop paper: big flat sheets of colour with square corners. People stand in front of them.
+    The paper colours live in src/data/looks.ts, next to the portraits.
+  - Ink: text, and every button that does something.
+  - Green: only ever means "fits", "picked" or "said yes". Never decoration.
+  - Size and width mean fit: people stand bigger, and names get wider, the better they match.
+  Change a colour here and every screen follows.
 */
 :root {
   --wall: #ffffff; /* page */
-  --floor: #f1eff3; /* quiet surfaces */
-  --line: #ddd6dd;
-  --ink: #35102a; /* text */
-  --soft: #74566b; /* supporting text */
-  --key: #2fd070; /* actions and picks, nothing else */
-  --key-deep: #0c7a3b; /* green text on white */
-  --blush: #f7c1cf; /* the studio's main backdrop */
+  --floor: #f4f1f5; /* quiet surfaces */
+  --line: #dcd4dc;
+  --ink: #35102a; /* text and buttons */
+  --ink-up: #55214a; /* button hover */
+  --soft: #6b4d62; /* supporting text */
+  --key: #2bd576; /* fits, picked, yes */
+  --key-deep: #0b7038; /* green text on white */
+  --stage: #ffbe2e; /* the studio's main backdrop */
+  --blush: #f7c1cf;
   --alert: #b3173f;
 }
 
@@ -23,17 +28,15 @@
   --color-floor: var(--floor);
   --color-line: var(--line);
   --color-ink: var(--ink);
+  --color-ink-up: var(--ink-up);
   --color-soft: var(--soft);
   --color-key: var(--key);
   --color-key-deep: var(--key-deep);
+  --color-stage: var(--stage);
   --color-blush: var(--blush);
   --color-alert: var(--alert);
   --font-sans: var(--font-text);
   --font-display: var(--font-casting);
-  /* Large sizes are always display type here, so they sit tight. */
-  --text-4xl--line-height: 0.85;
-  --text-5xl--line-height: 0.85;
-  --text-6xl--line-height: 0.85;
 }
 
 html {
@@ -61,29 +64,81 @@ summary {
 }
 
 @layer components {
-  /* Display type: tight, heavy, sits low on its line. */
+  /*
+    Display type. The face has a width axis (50 to 150), and the width carries meaning:
+    set --fit between 0 and 1 and the word grows from narrow to wide.
+    Three sizes only. Pair .display with .t1, .t2 or .t3.
+  */
   .display {
     font-family: var(--font-casting), system-ui, sans-serif;
     font-weight: 800;
+    font-stretch: 100%;
     letter-spacing: -0.035em;
-    line-height: 0.8;
+    line-height: 0.98;
     text-wrap: balance;
   }
+  .t1 {
+    font-size: clamp(2.35rem, 5.4vw, 5rem);
+    letter-spacing: -0.045em;
+    line-height: 0.94;
+  }
+  .t2 {
+    font-size: clamp(1.75rem, 3.1vw, 2.9rem);
+  }
+  .t3 {
+    font-size: clamp(1.25rem, 1.7vw, 1.55rem);
+    letter-spacing: -0.025em;
+    line-height: 1.08;
+  }
+  .by-fit {
+    font-stretch: calc(62% + var(--fit, 0.5) * 76%);
+    transition: font-stretch 700ms cubic-bezier(0.3, 1.2, 0.4, 1);
+  }
 
-  /* The roll the backdrop paper hangs from. */
-  .roll {
-    height: 18px;
-    background: color-mix(in srgb, var(--paper) 82%, var(--ink));
-    border-radius: 0 0 3px 3px;
-    position: relative;
+  /* One field style for every form. 16px text, so phones don't zoom in. */
+  .field {
+    display: block;
+    width: 100%;
+    border: 1.5px solid color-mix(in srgb, var(--ink) 35%, transparent);
+    border-radius: 8px;
+    background: var(--wall);
+    padding: 0.65rem 0.85rem;
+    font-size: 1rem;
+    line-height: 1.5;
+    font-weight: 400;
+    color: var(--ink);
   }
-  .roll::after {
-    content: "";
-    position: absolute;
-    inset: 4px 0 auto;
-    height: 4px;
-    background: color-mix(in srgb, var(--paper) 70%, white);
+  .field::placeholder {
+    color: color-mix(in srgb, var(--soft) 80%, transparent);
   }
+  .field:hover {
+    border-color: var(--ink);
+  }
+  .field:focus {
+    border-color: var(--ink);
+    outline: 2px solid var(--ink);
+    outline-offset: 0;
+  }
+}
+
+/* A person in the line-up: --size (0 to 1) is how big they stand. */
+.stand {
+  transform: scale(var(--size));
+  transform-origin: 50% 100%;
+  transition: transform 800ms cubic-bezier(0.3, 1.25, 0.4, 1);
+}
+
+/* New backdrop paper rolls down over the old one. */
+@keyframes roll-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+.roll-down {
+  animation: roll-down 620ms cubic-bezier(0.5, 0, 0.2, 1) both;
 }
 
 /* The one orchestrated moment: the cast steps up onto the set. */
@@ -119,7 +174,7 @@ dialog.sheet {
   inset: auto 0 0 0;
   width: 100%;
   max-height: 92dvh;
-  border-radius: 20px 20px 0 0;
+  border-radius: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -137,7 +192,7 @@ dialog.sheet::backdrop {
 @media (min-width: 768px) {
   dialog.sheet {
     inset: 0 0 0 auto;
-    width: 480px;
+    width: 520px;
     height: 100dvh;
     max-height: 100dvh;
     border-radius: 0;
@@ -172,4 +227,23 @@ body:has(dialog.sheet[open]) {
     animation-delay: 0ms !important;
     transition-duration: 1ms !important;
   }
+}
+
+/* The line-up (components/Lineup.tsx). The person is centred on their spot and may overlap the neighbours. */
+.lineup {
+  --person: var(--full-phone);
+}
+@media (min-width: 768px) {
+  .lineup {
+    --person: var(--full);
+  }
+}
+.lineup-space {
+  overflow: visible clip;
+  height: var(--person);
+}
+.lineup-person {
+  height: var(--person);
+  width: calc(var(--person) * 300 / 380);
+  margin-left: calc(var(--person) * -150 / 380);
 }

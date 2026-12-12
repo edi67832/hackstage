@@ -1,6 +1,6 @@
 "use client";
 
-// One measure over the last six months, as columns. One series, so no legend: the title says what it is.
+// One measure over the last six months, as columns. One series, so no legend: the number beside it says what it is.
 // The selected month is in ink, the rest in a lighter step of the same hue (validated: 3.4:1 on white).
 // Each column is a button: hover or focus shows its value, a click selects that month.
 import { useState } from "react";
@@ -39,21 +39,21 @@ export function MonthBars({
   const [hover, setHover] = useState<string | null>(null);
   const max = Math.max(...data.map((d) => d.value), 0);
   const top = niceMax(max);
-  const ticks = [0, top / 2, top];
+  // Only ticks with a label earn a line: half a creator is not a thing.
+  const ticks = [0, top / 2, top].filter((v) => v === 0 || axis(v));
   const plotW = W - PAD_LEFT;
   const slot = plotW / data.length;
   const y = (v: number) => PAD_TOP + (H - PAD_TOP) * (1 - v / top);
   const single = selected.length === 1;
 
   return (
-    <figure className="rounded-xl bg-floor p-4 md:p-5">
-      <figcaption className="font-semibold">{title}</figcaption>
-      <div className="relative mt-3">
+    <figure className="w-full">
+      <div className="relative">
         <svg viewBox={`0 0 ${W} ${H + 22}`} className="block w-full overflow-visible" role="img" aria-label={tr("{title} by month", { title })}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PAD_LEFT} x2={W} y1={y(t)} y2={y(t)} stroke={GRID} strokeWidth="1" />
-              <text x={PAD_LEFT - 6} y={y(t) + 4} textAnchor="end" className="fill-soft text-[10px] tabular-nums">
+              <text x={PAD_LEFT - 6} y={y(t) + 4} textAnchor="end" className="fill-soft text-[11px] tabular-nums">
                 {axis(t)}
               </text>
             </g>
@@ -67,11 +67,11 @@ export function MonthBars({
                 {d.value > 0 && <path d={columnPath(x, y(d.value), BAR, h)} fill={on ? ON : OFF} opacity={hover && hover !== d.month ? 0.75 : 1} />}
                 {/* Only the selected month is labelled at its cap; the rest are on hover, the axis and the table. */}
                 {single && on && (
-                  <text x={x + BAR / 2} y={y(d.value) - 5} textAnchor="middle" className="fill-ink text-[10px] font-semibold">
+                  <text x={x + BAR / 2} y={y(d.value) - 5} textAnchor="middle" className="fill-ink text-[12px] font-bold">
                     {format(d.value)}
                   </text>
                 )}
-                <text x={x + BAR / 2} y={H + 16} textAnchor="middle" className={`text-[11px] ${on ? "fill-ink font-bold" : "fill-soft"}`}>
+                <text x={x + BAR / 2} y={H + 16} textAnchor="middle" className={`text-[12px] ${on ? "fill-ink font-bold" : "fill-soft"}`}>
                   {monthName(d.month, false, lang)}
                 </text>
               </g>
@@ -94,9 +94,9 @@ export function MonthBars({
               onClick={() => onSelect(d.month)}
             >
               {hover === d.month && (
-                <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full rounded-md bg-ink px-2.5 py-1.5 text-left whitespace-nowrap text-white shadow-lg">
+                <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full rounded-md bg-ink px-2.5 py-1.5 text-left whitespace-nowrap text-white">
                   <span className="block text-sm font-bold">{format(d.value)}</span>
-                  <span className="block text-xs text-white/75">{monthName(d.month, true, lang)}</span>
+                  <span className="block text-sm text-white/80">{monthName(d.month, true, lang)}</span>
                 </span>
               )}
             </button>
@@ -107,11 +107,8 @@ export function MonthBars({
   );
 }
 
-/** Square at the baseline, 4px rounded at the data end. */
 function columnPath(x: number, top: number, w: number, h: number) {
-  const r = Math.min(4, h, w / 2);
-  const bottom = top + h;
-  return `M${x} ${bottom}V${top + r}Q${x} ${top} ${x + r} ${top}H${x + w - r}Q${x + w} ${top} ${x + w} ${top + r}V${bottom}Z`;
+  return `M${x} ${top + h}V${top}H${x + w}V${top + h}Z`;
 }
 
 /** A clean top for the axis: 1, 2, 2.5 or 5 times a power of ten. */

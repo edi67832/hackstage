@@ -8,12 +8,13 @@ import { useEffect, useRef, useState } from "react";
 import { getArtistMeta } from "@/data/artists-meta";
 import { EVENTS } from "@/data/events";
 import { euro, formatFollowers, list } from "@/lib/format";
+import { useLooks } from "@/lib/looks";
 import { translateData, usePhrases } from "@/lib/phrases";
 import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import type { Creator, EventItem, ScoutApplication, VerifiedArtistProfile } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
-import { Figure, paperOf } from "./Portrait";
+import { Figure } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button, textLink } from "./ui";
 
 function buildRequest(profile: VerifiedArtistProfile, event: EventItem, pitch: string): ScoutApplication {
@@ -66,6 +67,7 @@ export function ArtistProfileSheet({
   initialOpenPitch?: boolean;
   onClose: () => void;
 }) {
+  const { paperOf } = useLooks();
   const { lang, tr, rich, say, day } = usePhrases();
   const ref = useRef<HTMLDialogElement>(null);
   const { user } = useSession();
@@ -109,7 +111,7 @@ export function ArtistProfileSheet({
           <button
             onClick={() => ref.current?.close()}
             aria-label={tr("Close")}
-            className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-full bg-wall"
+            className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-lg bg-wall hover:bg-floor"
           >
             <CloseIcon />
           </button>
@@ -121,55 +123,46 @@ export function ArtistProfileSheet({
             <StarRating rating={meta.rating} count={meta.reviewCount} />
           </div>
 
-          <h2 id="artist-sheet-name" className="display mt-3 text-5xl">
+          <h2 id="artist-sheet-name" className="display t2 mt-3.5">
             {creator.name}
           </h2>
           <p className="mt-2 text-soft">
-            {creator.handle} · {say(creator.city)}
+            {creator.handle}, {say(creator.city)}
           </p>
 
-          <div className="mt-5 grid grid-cols-2 gap-3 rounded-xl bg-floor p-4 text-sm">
-            <div>
-              <p className="text-soft">{tr("Specialization")}</p>
-              <p className="mt-0.5 font-bold">{say(meta.specialization)}</p>
-            </div>
-            <div>
-              <p className="text-soft">{tr("Stage setup")}</p>
-              <p className="mt-0.5 font-bold">{say(meta.setup)}</p>
-            </div>
-          </div>
+          <p className="mt-5 text-lg leading-relaxed">{say(creator.bio)}</p>
 
-          <p className="mt-5 leading-relaxed">{say(creator.bio)}</p>
+          <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-y-[1.5px] border-ink py-5">
+            <Fact label={tr("What they do")}>{say(meta.specialization)}</Fact>
+            <Fact label={tr("Stage setup")}>{say(meta.setup)}</Fact>
+            {meta.spotifyListeners && <Fact label={tr("Spotify listeners/mo")}>{formatFollowers(meta.spotifyListeners)}</Fact>}
+            <Fact label={tr("Followers")}>{formatFollowers(creator.followers)}</Fact>
+            <Fact label={tr("Posts on")}>{list(creator.platforms.map((p) => PLATFORM_LABEL[p]), lang)}</Fact>
+            <Fact label={tr("Known for")}>{say(meta.localBuzz)}</Fact>
+          </dl>
 
           {/* Verified Artist (R) -> Scout contact & in-person interview pitch */}
           {isVerifiedArtist && store.verifiedProfile && meta.scoutName && meta.scoutEmail && meta.scoutPhone && (
-            <div className="mt-6 rounded-xl border-2 border-ink bg-wall p-4 text-sm">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-soft">{tr("Creator Collab & Opening Act Scout")}</p>
-                  <p className="mt-0.5 font-bold">{meta.scoutName}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => copyScout(`${meta.scoutName} — ${meta.scoutEmail} / ${meta.scoutPhone}`)}
-                  className="rounded-full bg-floor px-3 py-1 text-xs font-semibold hover:bg-key"
-                >
-                  {copied ? tr("Copied!") : tr("Copy contact")}
-                </button>
-              </div>
-
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-                <a href={`mailto:${meta.scoutEmail}`} className="font-semibold text-ink underline decoration-ink/30 underline-offset-2">
+            <section className="mt-6 bg-stage p-5" aria-labelledby="scout">
+              <h3 id="scout" className="display t3">
+                {tr("Play with {name}", { name: creator.name.split(" ")[0] })}
+              </h3>
+              <p className="mt-1.5">{tr("{scout} books the openers. Pitch here, then call or write to set up a meeting.", { scout: meta.scoutName })}</p>
+              <p className="mt-2 flex flex-wrap gap-x-5">
+                <a href={`mailto:${meta.scoutEmail}`} className={`${textLink} inline-flex min-h-11 items-center break-all`}>
                   {meta.scoutEmail}
                 </a>
-                <a href={`tel:${meta.scoutPhone.replace(/\s+/g, "")}`} className="font-semibold text-ink underline decoration-ink/30 underline-offset-2 tabular-nums">
+                <a href={`tel:${meta.scoutPhone.replace(/\s+/g, "")}`} className={`${textLink} inline-flex min-h-11 items-center tabular-nums`}>
                   {meta.scoutPhone}
                 </a>
-              </div>
+                <button type="button" onClick={() => copyScout(`${meta.scoutName}, ${meta.scoutEmail}, ${meta.scoutPhone}`)} className={`${textLink} min-h-11`}>
+                  {copied ? tr("Copied!") : tr("Copy contact")}
+                </button>
+              </p>
 
               {openSlotEvent?.scoutSlot && (
-                <div className="mt-3 border-t border-line pt-3">
-                  <p className="text-xs font-semibold">
+                <div className="mt-3 border-t-[1.5px] border-ink pt-4">
+                  <p className="leading-snug">
                     {rich("Open slot: {role} at **{event}** ({fee})", {
                       role: say(openSlotEvent.scoutSlot.roleTitle),
                       event: openSlotEvent.title,
@@ -178,14 +171,14 @@ export function ArtistProfileSheet({
                   </p>
 
                   {existingRequest ? (
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-key/25 px-3 py-2 text-xs">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 bg-key px-4 py-1.5">
                       <span className="font-bold">
                         {existingRequest.status === "accepted"
                           ? tr("Confirmed on lineup!")
-                          : tr("Interview requested ({score}/100 fit)", { score: existingRequest.fitScore })}
+                          : tr("Waiting for the scout")}
                       </span>
-                      <Link href="/studio/requests" onClick={() => ref.current?.close()} className={textLink}>
-                        {tr("View in Requests →")}
+                      <Link href="/studio/requests" onClick={() => ref.current?.close()} className={`${textLink} inline-flex min-h-11 items-center`}>
+                        {tr("See your pitch")}
                       </Link>
                     </div>
                   ) : pitchOpen ? (
@@ -198,24 +191,26 @@ export function ArtistProfileSheet({
                         setPitch("");
                       }}
                     >
-                      <div className="rounded-lg bg-floor p-2.5 text-xs text-soft">
-                        <strong className="text-ink">{tr("Auto-attached public profile:")}</strong>{" "}
+                      <p>
+                        {tr("We attach your public profile:")}{" "}
                         {store.verifiedProfile.name} ({say(store.verifiedProfile.specialization)}, {say(store.verifiedProfile.setup)},{" "}
-                        {formatFollowers(store.verifiedProfile.spotifyListeners)} {tr("Spotify/mo")})
-                      </div>
+                        {formatFollowers(store.verifiedProfile.spotifyListeners)} {tr("Spotify/mo")}).
+                      </p>
                       <textarea
                         required
-                        rows={3}
+                        rows={4}
+                        autoFocus
+                        aria-label={tr("Your message")}
                         value={pitch}
                         onChange={(e) => setPitch(e.target.value)}
-                        placeholder={tr("Write your opening message to {scout} so they notice your email/call and schedule an in-person audition...", {
+                        placeholder={tr("Who you are, and why your set fits this show", {
                           scout: meta.scoutName,
                         })}
-                        className="block w-full resize-none rounded-lg border-[1.5px] border-ink/25 p-2.5 text-xs focus:border-ink focus:outline-none"
+                        className="field resize-none"
                       />
                       <div className="flex flex-wrap gap-2">
-                        <button type="submit" className={`${button.primary} min-h-9 flex-1 px-3 text-xs`}>
-                          {tr("Send pitch & request interview")}
+                        <button type="submit" className={`${button.primary} ${button.small} flex-1`}>
+                          {tr("Send pitch")}
                         </button>
                         <button
                           type="button"
@@ -234,7 +229,7 @@ export function ArtistProfileSheet({
                               ),
                             )
                           }
-                          className={`${button.quiet} min-h-9 px-3 text-xs`}
+                          className={`${button.quiet} ${button.small}`}
                         >
                           {tr("Sample pitch")}
                         </button>
@@ -244,43 +239,28 @@ export function ArtistProfileSheet({
                     <button
                       type="button"
                       onClick={() => setPitchOpen(true)}
-                      className={`${button.primary} mt-3 min-h-10 w-full text-xs`}
+                      className={`${button.primary} ${button.small} mt-3 w-full`}
                     >
-                      {tr("Request in-person interview")}
+                      {tr("Pitch for this slot")}
                     </button>
                   )}
                 </div>
               )}
-            </div>
+            </section>
           )}
 
-          <div className="mt-5 rounded-xl border border-line p-4 text-sm">
-            <p className="font-bold">{tr("Verification & local proof")}</p>
-            <p className="mt-1 text-soft">{say(meta.localBuzz)}</p>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs font-semibold">
-              {meta.spotifyListeners && <span>{tr("Spotify: {count} monthly listeners", { count: formatFollowers(meta.spotifyListeners) })}</span>}
-              <span>{tr("Social: {count} followers", { count: formatFollowers(creator.followers) })}</span>
-              <span>
-                {tr("Platforms:")} {list(creator.platforms.map((p) => PLATFORM_LABEL[p]), lang)}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-7">
-            <h3 className="text-lg font-bold">{tr("Reviews")} ({meta.reviewCount})</h3>
-            <ul className="mt-3 space-y-3">
+          <div className="mt-8">
+            <h3 className="display t3">
+              {tr("Reviews")} ({meta.reviewCount})
+            </h3>
+            <ul className="mt-2 divide-y divide-line">
               {meta.reviews.map((rev) => (
-                <li key={rev.id} className="rounded-xl border border-line p-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-sm font-bold">{say(rev.author)}</p>
-                      <p className="text-xs text-soft">
-                        {say(rev.role)} · {day(rev.date)}
-                      </p>
-                    </div>
+                <li key={rev.id} className="py-4">
+                  <blockquote className="text-lg leading-relaxed">{say(rev.text)}</blockquote>
+                  <p className="mt-2 flex flex-wrap items-center gap-x-3 text-soft">
                     <StarRating rating={rev.rating} />
-                  </div>
-                  <p className="mt-2 text-sm leading-relaxed">{say(rev.text)}</p>
+                    {say(rev.author)}, {say(rev.role).toLowerCase()}, {day(rev.date)}
+                  </p>
                 </li>
               ))}
             </ul>
@@ -288,5 +268,14 @@ export function ArtistProfileSheet({
         </div>
       </div>
     </dialog>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-soft">{label}</dt>
+      <dd className="font-semibold">{children}</dd>
+    </div>
   );
 }
