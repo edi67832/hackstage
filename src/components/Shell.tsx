@@ -3,7 +3,9 @@
 // Page frame for the brand's side: steps along the top on desktop,
 // a tab bar at the bottom on phones (the same shape an iPhone app would use).
 import Link from "next/link";
+import { t } from "@/lib/i18n";
 import { useStore } from "@/lib/store";
+import { LanguageSelect } from "./LanguageSelect";
 import { Wordmark, wrap } from "./ui";
 
 export type Step = "brief" | "casting" | "campaign";
@@ -15,41 +17,45 @@ const ICONS: Record<Step, React.ReactNode> = {
 };
 
 export function Shell({ current, children }: { current: Step; children: React.ReactNode }) {
-  const { brief, picked } = useStore();
+  const { brief, picked, lang } = useStore();
+  const copy = t(lang);
   const steps: { id: Step; label: string; href: string; ready: boolean }[] = [
-    { id: "brief", label: "Brief", href: "/", ready: true },
-    { id: "casting", label: "Casting", href: "/casting", ready: Boolean(brief) },
-    { id: "campaign", label: "Campaign", href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
+    { id: "brief", label: copy.nav.brief, href: "/", ready: true },
+    { id: "casting", label: copy.nav.casting, href: "/casting", ready: Boolean(brief) },
+    { id: "campaign", label: copy.nav.campaign, href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
   ];
 
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
-      <header className={`${wrap} flex h-16 shrink-0 items-center justify-between md:h-20`}>
+      <header className={`${wrap} flex h-16 shrink-0 items-center justify-between gap-4 md:h-20`}>
         <Wordmark />
-        <nav aria-label="Steps" className="hidden gap-8 md:flex">
-          {steps.map((s) =>
-            s.ready ? (
-              <Link
-                key={s.id}
-                href={s.href}
-                aria-current={s.id === current ? "page" : undefined}
-                className="border-b-[3px] border-transparent py-1 font-semibold text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink"
-              >
-                {s.label}
-              </Link>
-            ) : (
-              <span key={s.id} className="border-b-[3px] border-transparent py-1 font-semibold text-soft/50">
-                {s.label}
-              </span>
-            ),
-          )}
-        </nav>
+        <div className="flex items-center gap-4 md:gap-8">
+          <nav aria-label={copy.nav.stepsLabel} className="hidden gap-8 md:flex">
+            {steps.map((s) =>
+              s.ready ? (
+                <Link
+                  key={s.id}
+                  href={s.href}
+                  aria-current={s.id === current ? "page" : undefined}
+                  className="border-b-[3px] border-transparent py-1 font-semibold text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:text-ink"
+                >
+                  {s.label}
+                </Link>
+              ) : (
+                <span key={s.id} className="border-b-[3px] border-transparent py-1 font-semibold text-soft/50">
+                  {s.label}
+                </span>
+              ),
+            )}
+          </nav>
+          <LanguageSelect />
+        </div>
       </header>
 
       <main className="flex flex-1 flex-col">{children}</main>
 
       <nav
-        aria-label="Steps"
+        aria-label={copy.nav.stepsLabel}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="grid h-16 grid-cols-3">

@@ -13,8 +13,9 @@ export async function POST(request: Request) {
   if (!brief || typeof brief.budget !== "number" || !Array.isArray(brief.interests)) {
     return Response.json({ error: "Send a brief from /api/brief." }, { status: 400 });
   }
+  const lang = body?.lang === "ro" ? "ro" : "en";
   const { lineup, cut } = matchCreators(brief, CREATORS);
-  const { value, source } = await polishReasons(brief, [...lineup, ...cut]);
+  const { value, source } = await polishReasons(brief, [...lineup, ...cut], lang);
   return Response.json({
     lineup: value.slice(0, lineup.length),
     cut: value.slice(lineup.length),

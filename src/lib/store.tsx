@@ -3,6 +3,7 @@
 // One shared state for the demo flow, kept in sessionStorage so a refresh
 // mid-pitch doesn't lose anything. No login, no database.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { DEFAULT_LANG, type Lang } from "./i18n";
 import type { Brief, Campaign, MatchResult, Offer } from "./types";
 
 export type Answer = "accepted" | "declined" | "suggested";
@@ -41,9 +42,12 @@ export const CLEAR_RESULTS = {
 } satisfies Partial<State>;
 
 const KEY = "creatormatch:v2";
+const LANG_KEY = "creatormatch:lang";
 
 type Store = State & {
   ready: boolean;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
   update: (patch: Partial<State>) => void;
   reset: () => void;
 };
@@ -52,6 +56,7 @@ const Ctx = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State>(EMPTY);
+  const [lang, setLangState] = useState<Lang>(DEFAULT_LANG);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -59,6 +64,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const saved = sessionStorage.getItem(KEY);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- restoring saved state once on load
       if (saved) setState({ ...EMPTY, ...JSON.parse(saved) });
+      const savedLang = localStorage.getItem(LANG_KEY);
+      if (savedLang === "en" || savedLang === "ro") setLangState(savedLang);
     } catch {
       // Private mode or bad data: start fresh.
     }
@@ -74,10 +81,24 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state, ready]);
 
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    if (!ready) return;
+    try {
+      localStorage.setItem(LANG_KEY, lang);
+    } catch {
+      // Storage blocked: language still works in memory.
+    }
+  }, [lang, ready]);
+
+  const setLang = useCallback((next: Lang) => setLangState(next), []);
   const update = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
   const reset = useCallback(() => setState(EMPTY), []);
 
-  const value = useMemo(() => ({ ...state, ready, update, reset }), [state, ready, update, reset]);
+  const value = useMemo(
+    () => ({ ...state, ready, lang, setLang, update, reset }),
+    [state, ready, lang, setLang, update, reset],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

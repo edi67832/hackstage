@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   if (!brief || creators.length === 0) {
     return Response.json({ error: "Send a brief and at least one creatorId." }, { status: 400 });
   }
-  const { value, source } = await buildCampaign(brief, creators);
+  const lang = body?.lang === "ro" ? "ro" : "en";
+  const { value, source } = await buildCampaign(brief, creators, lang);
   return Response.json({ campaign: value, source });
 }

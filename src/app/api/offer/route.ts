@@ -12,6 +12,7 @@ export async function POST(request: Request) {
   if (!brief || !creator) {
     return Response.json({ error: "Send a brief and a creatorId." }, { status: 400 });
   }
-  const { value, source } = await writeOffer(brief, creator);
+  const lang = body?.lang === "ro" ? "ro" : "en";
+  const { value, source } = await writeOffer(brief, creator, lang);
   return Response.json({ offer: value, source });
 }

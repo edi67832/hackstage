@@ -11,6 +11,7 @@ import { Shell } from "@/components/Shell";
 import { CheckIcon, PlusIcon, Thumb, button, wrap } from "@/components/ui";
 import { PAPERS } from "@/data/looks";
 import { euro, formatFollowers } from "@/lib/format";
+import { t, type Lang } from "@/lib/i18n";
 import { CUT_LINE } from "@/lib/scoring";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
@@ -22,7 +23,8 @@ type Sort = "fit" | "followers";
 export default function CastingPage() {
   const store = useStore();
   const router = useRouter();
-  const { brief, matches, picked } = store;
+  const { brief, matches, picked, lang } = store;
+  const copy = t(lang).casting;
   const [openId, setOpenId] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("fit");
   const [error, setError] = useState("");
@@ -36,12 +38,12 @@ export default function CastingPage() {
     }
     if (matches) return;
     let cancelled = false;
-    post<MatchResult>("/api/match", { brief })
+    post<MatchResult>("/api/match", { brief, lang })
       .then((result) => {
         if (cancelled) return;
         store.update({ matches: result, picked: result.lineup.slice(0, brief.creatorsWanted).map((m) => m.creator.id) });
       })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "We couldn't load the casting."));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : copy.loadError));
     return () => {
       cancelled = true;
     };
@@ -73,6 +75,7 @@ export default function CastingPage() {
     <CompCard
       key={m.creator.id}
       match={m}
+      lang={lang}
       lead={lead}
       picked={picked.includes(m.creator.id)}
       blocked={full}
@@ -86,19 +89,17 @@ export default function CastingPage() {
       <div className={`${wrap} flex-1 pt-6 pb-40 md:pt-10`}>
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">Casting for {brief.product}</h1>
+            <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">{copy.title(brief.product)}</h1>
             <p className="mt-5 max-w-[58ch] leading-relaxed text-soft md:mt-7">
-              {sort === "fit"
-                ? "Ranked by how well each creator fits your brief. We've picked the top ones to start you off."
-                : "Ranked by follower count alone. The famous names jump to the top, but look at their fit scores."}
+              {sort === "fit" ? copy.fitSubtitle : copy.followersSubtitle}
             </p>
           </div>
           {matches && matches.lineup.length > 0 && (
-            <div role="group" aria-label="Sort creators" className="flex shrink-0 rounded-full bg-floor p-1 max-md:w-full">
+            <div role="group" aria-label={copy.sortLabel} className="flex shrink-0 rounded-full bg-floor p-1 max-md:w-full">
               {(
                 [
-                  ["fit", "Best fit"],
-                  ["followers", "Most followers"],
+                  ["fit", copy.bestFit],
+                  ["followers", copy.mostFollowers],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -124,14 +125,14 @@ export default function CastingPage() {
                 setAttempt((a) => a + 1);
               }}
             >
-              Try again
+              {copy.tryAgain}
             </button>
           </div>
         )}
 
         {!matches && !error && (
           <div role="status" className="mt-8">
-            <span className="sr-only">Finding your creators</span>
+            <span className="sr-only">{copy.finding}</span>
             <div className="grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-x-5" aria-hidden="true">
               {Array.from({ length: 5 }, (_, i) => (
                 <div
@@ -146,12 +147,10 @@ export default function CastingPage() {
 
         {matches && matches.lineup.length === 0 && (
           <div className="mt-12 max-w-[50ch]">
-            <p className="display text-4xl">Nobody fits this brief yet</p>
-            <p className="mt-4 leading-relaxed text-soft">
-              Try a bigger budget, a wider age range or more platforms. The demo has 20 creators, all in Romania.
-            </p>
+            <p className="display text-4xl">{copy.emptyTitle}</p>
+            <p className="mt-4 leading-relaxed text-soft">{copy.emptyBody}</p>
             <button className={`${button.primary} mt-6`} onClick={() => router.push("/")}>
-              Change the brief
+              {copy.changeBrief}
             </button>
           </div>
         )}
@@ -166,11 +165,9 @@ export default function CastingPage() {
           <section aria-labelledby="cut" className="mt-16 grid grid-cols-2 gap-x-4 gap-y-8 border-t-2 border-ink pt-8 md:mt-24 md:grid-cols-4 md:gap-x-5">
             <div className="max-md:col-span-2">
               <h2 id="cut" className="display text-5xl">
-                Big names we left out
+                {copy.cutTitle}
               </h2>
-              <p className="mt-4 max-w-[34ch] leading-relaxed text-soft">
-                Plenty of followers, but a fit below {CUT_LINE}. Open a card to see why. You can still pick them.
-              </p>
+              <p className="mt-4 max-w-[34ch] leading-relaxed text-soft">{copy.cutBody(CUT_LINE)}</p>
             </div>
             {matches.cut.map((m) => card(m))}
           </section>
@@ -189,13 +186,13 @@ export default function CastingPage() {
               ))}
             </div>
             <p className="min-w-0 flex-1 leading-tight" aria-live="polite">
-              <span className="font-bold">{picked.length === 0 ? "Nobody picked yet" : `${picked.length} picked`}</span>
+              <span className="font-bold">{picked.length === 0 ? copy.nobodyPicked : copy.pickedCount(picked.length)}</span>
               <span className={`block text-sm ${over ? "font-semibold text-[#ffb3c4]" : "text-white/75"}`}>
-                {over ? `${euro(spent - brief.budget)} over budget` : `${euro(spent)} of ${euro(brief.budget)}`}
+                {over ? copy.overBudget(euro(spent - brief.budget)) : copy.ofBudget(euro(spent), euro(brief.budget))}
               </span>
             </p>
             <button className={`${button.primary} px-5 md:px-7`} disabled={picked.length === 0} onClick={() => router.push("/campaign")}>
-              Plan campaign
+              {copy.planCampaign}
             </button>
           </div>
         </div>
@@ -217,6 +214,7 @@ export default function CastingPage() {
 
 function CompCard({
   match,
+  lang,
   lead,
   picked,
   blocked,
@@ -224,6 +222,7 @@ function CompCard({
   onPick,
 }: {
   match: Match;
+  lang: Lang;
   lead: boolean;
   picked: boolean;
   blocked: boolean;
@@ -231,6 +230,7 @@ function CompCard({
   onPick: () => void;
 }) {
   const c = match.creator;
+  const copy = t(lang).casting;
   const low = match.fit < CUT_LINE;
   return (
     <article
@@ -253,21 +253,21 @@ function CompCard({
           </button>
         </h3>
         <p className={`font-display leading-[0.9] font-extrabold tracking-[-0.03em] ${lead ? "text-4xl md:text-6xl" : "text-[1.65rem] md:text-3xl"}`}>
-          <span className="sr-only">Fit </span>
+          <span className="sr-only">{copy.fitSr}</span>
           {match.fit}
         </p>
       </div>
       <p className="mt-1.5 text-sm leading-snug font-semibold md:text-base">{match.headline}</p>
       <p className="mt-0.5 text-sm leading-snug text-soft">
-        {formatFollowers(c.followers)} followers, {euro(c.fee)}
+        {formatFollowers(c.followers)} {copy.followers}, {euro(c.fee)}
       </p>
 
       <button
         onClick={onPick}
         aria-pressed={picked}
         disabled={blocked && !picked}
-        title={blocked && !picked ? `You can pick up to ${MAX_PICKS}` : undefined}
-        aria-label={picked ? `Remove ${c.name}` : `Pick ${c.name}`}
+        title={blocked && !picked ? copy.maxPicksTitle(MAX_PICKS) : undefined}
+        aria-label={picked ? copy.removeCreator(c.name) : copy.pickCreator(c.name)}
         className={`absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full transition-transform active:scale-90 disabled:opacity-40 ${
           picked ? "bg-key" : "bg-wall hover:bg-key"
         }`}

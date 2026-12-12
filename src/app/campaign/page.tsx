@@ -11,6 +11,7 @@ import { Shell } from "@/components/Shell";
 import { Thumb, button, textLink, wrap } from "@/components/ui";
 import { getCreator } from "@/data/creators";
 import { euro } from "@/lib/format";
+import { t, type Lang } from "@/lib/i18n";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
 import type { Campaign } from "@/lib/types";
@@ -21,7 +22,8 @@ const COLUMNS = ["", "md:grid-cols-1", "md:grid-cols-2", "md:grid-cols-3", "md:g
 export default function CampaignPage() {
   const store = useStore();
   const router = useRouter();
-  const { brief, picked, campaign, answers, notes } = store;
+  const { brief, picked, campaign, answers, notes, lang } = store;
+  const copy = t(lang).campaign;
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -34,9 +36,9 @@ export default function CampaignPage() {
     }
     if (campaign) return;
     let cancelled = false;
-    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked })
+    post<{ campaign: Campaign }>("/api/campaign", { brief, creatorIds: picked, lang })
       .then(({ campaign }) => !cancelled && store.update({ campaign }))
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : "We couldn't build the campaign."));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : copy.loadError));
     return () => {
       cancelled = true;
     };
@@ -54,23 +56,23 @@ export default function CampaignPage() {
   // The photo shows who is still in. If everyone said no, keep the original cast.
   const inShot = paid.length > 0 ? paid.map((p) => p.creator.id) : picked;
 
-  async function copy() {
+  async function copyPlan() {
     if (!campaign || !brief) return;
     const lines = [
-      `${campaign.title} (${brief.product} by ${brief.brand})`,
+      `${campaign.title} (${brief.product} ${copy.by} ${brief.brand})`,
       campaign.concept,
       "",
       ...campaign.pieces
         .filter((p) => answers[p.creatorId] !== "declined")
         .map((p) => `${p.date}: ${getCreator(p.creatorId)?.name}. ${p.idea} (${p.format})`),
       "",
-      `Budget: ${euro(spent)} of ${euro(brief.budget)}`,
+      copy.budgetLine(euro(spent), euro(brief.budget)),
     ];
     try {
       await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied("Plan copied");
+      setCopied(copy.planCopied);
     } catch {
-      setCopied("Copying is blocked here");
+      setCopied(copy.copyBlocked);
     }
     setTimeout(() => setCopied(""), 2200);
   }
@@ -96,12 +98,12 @@ export default function CampaignPage() {
                     setAttempt((a) => a + 1);
                   }}
                 >
-                  Try again
+                  {copy.tryAgain}
                 </button>
               </div>
             ) : (
               <p role="status" className="display text-[clamp(3.4rem,6vw,5.5rem)]">
-                Writing your campaign…
+                {copy.writing}
               </p>
             )}
           </div>
@@ -116,9 +118,9 @@ export default function CampaignPage() {
       {campaign && (
         <div className={`${wrap} py-12 md:py-20`}>
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">Who posts what</h2>
+            <h2 className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">{copy.whoPostsWhat}</h2>
             <Link href="/casting" className={`${textLink} inline-flex min-h-11 items-center`}>
-              Change the cast
+              {copy.changeCast}
             </Link>
           </div>
 
@@ -140,10 +142,10 @@ export default function CampaignPage() {
                     <p className="mt-2 text-sm text-soft">{piece.format}</p>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-x-4 text-sm">
-                    <Status answer={answer} />
+                    <Status answer={answer} lang={lang} />
                     {answer === "suggested" && notes[c.id] && <p className="order-last w-full leading-snug">“{notes[c.id]}”</p>}
                     <Link href={declined ? "/casting" : `/offer/${c.id}`} className={`${textLink} inline-flex min-h-11 items-center`}>
-                      {declined ? "Pick someone else" : "See their offer"}
+                      {declined ? copy.pickSomeoneElse : copy.seeOffer}
                     </Link>
                   </div>
                 </li>
@@ -154,10 +156,10 @@ export default function CampaignPage() {
           <section aria-labelledby="budget" className="mt-14 md:mt-20">
             <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
               <h2 id="budget" className="display text-[clamp(2.8rem,4.6vw,4.4rem)]">
-                {euro(spent)} of {euro(brief.budget)}
+                {copy.ofBudget(euro(spent), euro(brief.budget))}
               </h2>
               <p className={left < 0 ? "font-semibold text-alert" : "text-soft"}>
-                {left < 0 ? `${euro(-left)} over budget` : left === 0 ? "All spent" : `${euro(left)} left to spend`}
+                {left < 0 ? copy.overBudget(euro(-left)) : left === 0 ? copy.allSpent : copy.leftToSpend(euro(left))}
               </p>
             </div>
             <div className="mt-5 flex h-12 gap-[3px] overflow-hidden rounded-md bg-floor" aria-hidden="true">
@@ -176,8 +178,8 @@ export default function CampaignPage() {
           </section>
 
           <div className="mt-12 flex flex-wrap gap-3">
-            <button className={`${button.primary} max-md:w-full`} onClick={copy} aria-live="polite">
-              {copied || "Copy the plan"}
+            <button className={`${button.primary} max-md:w-full`} onClick={copyPlan} aria-live="polite">
+              {copied || copy.copyPlan}
             </button>
             <button
               className={`${button.quiet} max-md:w-full`}
@@ -186,7 +188,7 @@ export default function CampaignPage() {
                 router.push("/");
               }}
             >
-              Start a new brief
+              {copy.startNewBrief}
             </button>
           </div>
         </div>
@@ -195,9 +197,10 @@ export default function CampaignPage() {
   );
 }
 
-function Status({ answer }: { answer?: "accepted" | "declined" | "suggested" }) {
-  if (answer === "accepted") return <p className="inline-flex rounded-full bg-key px-3 py-1 font-semibold">Said yes</p>;
-  if (answer === "suggested") return <p className="inline-flex rounded-full bg-ink px-3 py-1 font-semibold text-white">Wants a change</p>;
-  if (answer === "declined") return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">Said no</p>;
-  return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">Waiting for an answer</p>;
+function Status({ answer, lang }: { answer?: "accepted" | "declined" | "suggested"; lang: Lang }) {
+  const copy = t(lang).campaign;
+  if (answer === "accepted") return <p className="inline-flex rounded-full bg-key px-3 py-1 font-semibold">{copy.statusAccepted}</p>;
+  if (answer === "suggested") return <p className="inline-flex rounded-full bg-ink px-3 py-1 font-semibold text-white">{copy.statusSuggested}</p>;
+  if (answer === "declined") return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">{copy.statusDeclined}</p>;
+  return <p className="inline-flex rounded-full bg-floor px-3 py-1 font-semibold">{copy.statusWaiting}</p>;
 }
