@@ -88,7 +88,7 @@ export default function VerifyPage() {
         bio: bio.trim() || "Developer account with full access to events and scout interviews.",
         verifiedAt: "Developer Override",
       });
-      router.push("/artists");
+      router.push("/dashboard");
       return;
     }
     setChecking(true);
@@ -111,7 +111,7 @@ export default function VerifyPage() {
         verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       });
       setChecking(false);
-      router.push("/artists");
+      router.push("/dashboard");
     }, 550);
   }
 

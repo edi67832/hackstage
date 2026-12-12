@@ -24,7 +24,8 @@ export type Step =
   | "profile"
   | "verify"
   | "studio"
-  | "requests";
+  | "requests"
+  | "dev";
 
 const CAMPAIGN_STEPS: Step[] = ["brief", "casting", "campaign", "campaigns"];
 const STUDIO_STEPS: Step[] = ["studio", "requests", "verify"];
@@ -62,31 +63,17 @@ export function Shell({ current, role = "business", children }: { current: Step;
   const copy = t(lang).nav;
   const { user: session, unread } = useSession();
   const user = useRequireRole(role);
-
-  const tabs: Tab[] = [
-    { id: "artists", label: copy.artists, href: "/artists", ready: true, active: current === "artists" },
-  ];
-  let subTabs: SubTab[] = [];
-
   const isDevFull = Boolean(session?.isDeveloper && session.devView === "developer");
+
+  const tabs: Tab[] = isDevFull
+    ? [{ id: "verify", label: "Review Queue", href: "/dev", ready: true, active: current === "dev" }]
+    : [{ id: "artists", label: copy.artists, href: "/artists", ready: true, active: current === "artists" }];
+  let subTabs: SubTab[] = [];
 
   const requestCount = Object.keys(scoutApplications).length;
 
   if (isDevFull) {
-    tabs.push(
-      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
-      { id: "campaigns", label: copy.campaigns, href: "/studio/brief", ready: true, active: CAMPAIGN_STEPS.includes(current), badge: unread },
-      { id: "inbox", label: copy.offers, href: "/inbox", ready: true, active: current === "inbox" },
-      { id: "studio", label: copy.requests, href: "/studio/requests", ready: true, active: STUDIO_STEPS.includes(current), badge: requestCount },
-    );
-    if (CAMPAIGN_STEPS.includes(current)) {
-      subTabs = [
-        { id: "brief", label: copy.brief, href: "/studio/brief", ready: true },
-        { id: "casting", label: copy.casting, href: "/casting", ready: Boolean(brief) },
-        { id: "campaign", label: copy.campaign, href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
-        { id: "campaigns", label: copy.sent, href: "/campaigns", ready: true, badge: unread },
-      ];
-    }
+    // Developer mode shows ONLY the verification queue home; use the top Dev Mode bar to cycle Artist / Business.
   } else if (session?.role === "business") {
     tabs.push(
       { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
@@ -186,7 +173,8 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
     }
     const updated = await switchDevMode(mode);
     if (!updated) return;
-    if (mode === "business") router.push("/studio/brief");
+    if (mode === "developer") router.push("/dev");
+    else if (mode === "business") router.push("/studio/brief");
     else if (mode === "creator") router.push("/artists");
   }
 

@@ -6,8 +6,10 @@ import { NextResponse, type NextRequest } from "next/server";
 export function proxy(request: NextRequest) {
   const next = request.nextUrl.pathname;
   if (request.cookies.has("cm_session")) {
-    // Signed-in users start on their dashboard.
-    return next === "/" ? NextResponse.redirect(new URL("/dashboard", request.url)) : NextResponse.next();
+    // Developer starts on /dev; signed-in artists and businesses start on their dashboard.
+    const devMode = request.cookies.get("cm_dev_mode")?.value;
+    const home = devMode === "developer" ? "/dev" : "/dashboard";
+    return next === "/" ? NextResponse.redirect(new URL(home, request.url)) : NextResponse.next();
   }
   const url = new URL("/login", request.url);
   // The home page has nothing of its own to come back to.

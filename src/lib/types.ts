@@ -339,3 +339,49 @@ export type PublicAnnouncement = {
   privateInvites: PrivateInvite[];
   artistResponses: AnnouncementResponse[];
 };
+
+export type VerificationRequestStatus = "pending" | "approved" | "rejected";
+
+export type BotCheckItem = {
+  label: string;
+  passed: boolean;
+  detail: string;
+};
+
+export type LinkTreeItem = {
+  label: string;
+  url: string;
+  platform: string;
+};
+
+export type BotReport = {
+  status: "green" | "flag";
+  score: number;
+  summary: string;
+  checks: BotCheckItem[];
+  linkTree: LinkTreeItem[];
+};
+
+/** Artist verification request shown in the Developer Review Queue (never carries passwordHash). */
+export type VerificationRequest = {
+  id: string;
+  username: string;
+  email: string;
+  artistName: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotifyUrl: string;
+  spotifyListeners: number;
+  fee: number;
+  localBuzz: string;
+  demoTitle: string;
+  bio: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  botReport: BotReport;
+  status: VerificationRequestStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+};

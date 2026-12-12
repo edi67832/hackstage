@@ -7,7 +7,17 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { CREATORS } from "@/data/creators";
-import type { Creator, OfferStatus, Platform, Role, SentCampaign, SentOffer } from "@/lib/types";
+import type {
+  Creator,
+  OfferStatus,
+  Platform,
+  Role,
+  SentCampaign,
+  SentOffer,
+  VerificationRequest,
+  VerificationRequestStatus,
+} from "@/lib/types";
+import { runBotVerification, type VerificationInput } from "./bot-verify";
 import { DEMO_BUSINESSES, buildHistory } from "./history";
 import { hashPassword } from "./password";
 
@@ -25,6 +35,8 @@ export type CreatorRecord = Creator & { userId: string | null; listed: boolean }
 
 type SessionRecord = { tokenHash: string; userId: string; expiresAt: string };
 
+export type VerificationRequestRecord = VerificationRequest & { passwordHash: string };
+
 /** 1: accounts. 2: posts, revenue and seeded dashboard history. 3: bigger demo history. */
 const DB_VERSION = 3;
 
@@ -35,6 +47,7 @@ type Db = {
   creators: CreatorRecord[];
   campaigns: SentCampaign[];
   offers: SentOffer[];
+  verificationRequests?: VerificationRequestRecord[];
 };
 
 /** Every seeded creator signs in with firstname.lastname and this password. */
@@ -357,4 +370,136 @@ export function unreadCount(user: { id: string; role: Role; creatorId?: string }
       ? db.offers.filter((o) => o.creatorId === user.creatorId && !o.seenByCreator).length
       : db.offers.filter((o) => o.businessId === user.id && o.answeredAt && !o.seenByBusiness).length,
   );
+}
+
+// ---------- Artist Verification Requests (AI Pre-Check + Developer Manual Approval) ----------
+
+function stripVerification(r: VerificationRequestRecord): VerificationRequest {
+  const out: Partial<VerificationRequestRecord> = { ...r };
+  delete out.passwordHash;
+  return out as VerificationRequest;
+}
+
+async function ensureVerificationSeeds(db: Db) {
+  if (db.verificationRequests && db.verificationRequests.length > 0) return;
+  const hash = await hashPassword(SEED_CREATOR_PASSWORD);
+  const s1: VerificationInput = {
+    artistName: "Selly & Global Records",
+    handle: "@selly.global",
+    specialization: "Pop & hip-hop stage production, viral music collabs",
+    setup: "4-piece band",
+    city: "Bucharest",
+    spotifyUrl: "https://open.spotify.com/artist/selly-global-records",
+    spotifyListeners: 94000,
+    fee: 1200,
+    localBuzz: "Headline student festivals & major Romanian YouTube music releases",
+    demoTitle: "Bucharest Nights (Live Studio Cut)",
+    bio: "High-energy live pop & rap collective bringing massive Gen-Z turnout.",
+    vibe: ["energetic", "bold", "authentic"],
+    interests: ["music", "pop", "hiphop", "festivals"],
+  };
+  db.verificationRequests = [
+    {
+      id: "vr-seed-selly",
+      username: "selly.global",
+      email: "booking@sellyglobal.demo",
+      ...s1,
+      botReport: runBotVerification(s1),
+      status: "pending",
+      createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+      reviewedAt: null,
+      passwordHash: hash,
+    },
+  ];
+}
+
+export function listVerificationRequests() {
+  return write(async (db) => {
+    await ensureVerificationSeeds(db);
+    return (db.verificationRequests ?? []).map(stripVerification);
+  });
+}
+
+export function createVerificationRequest(data: VerificationInput & { username: string; email: string; passwordHash: string }) {
+  return write(async (db): Promise<{ request?: VerificationRequest; error?: string }> => {
+    await ensureVerificationSeeds(db);
+    if (db.users.some((u) => u.username === data.username)) {
+      return { error: "That username is already taken. Try another." };
+    }
+    if (db.verificationRequests!.some((r) => r.username === data.username && r.status === "pending")) {
+      return { error: "A verification request for this username is already under review." };
+    }
+    const req: VerificationRequestRecord = {
+      id: `vr-${randomUUID().slice(0, 8)}`,
+      username: data.username,
+      email: data.email,
+      artistName: data.artistName,
+      handle: data.handle,
+      specialization: data.specialization,
+      setup: data.setup,
+      city: data.city,
+      spotifyUrl: data.spotifyUrl,
+      spotifyListeners: data.spotifyListeners,
+      fee: data.fee,
+      localBuzz: data.localBuzz,
+      demoTitle: data.demoTitle,
+      bio: data.bio,
+      vibe: data.vibe,
+      interests: data.interests,
+      botReport: runBotVerification(data),
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      reviewedAt: null,
+      passwordHash: data.passwordHash,
+    };
+    db.verificationRequests!.unshift(req);
+    return { request: stripVerification(req) };
+  });
+}
+
+export function reviewVerificationRequest(id: string, action: "approve" | "reject") {
+  return write(async (db): Promise<{ request?: VerificationRequest; error?: string }> => {
+    await ensureVerificationSeeds(db);
+    const req = db.verificationRequests!.find((r) => r.id === id);
+    if (!req) return { error: "Verification request not found." };
+    const nextStatus: VerificationRequestStatus = action === "approve" ? "approved" : "rejected";
+    req.status = nextStatus;
+    req.reviewedAt = new Date().toISOString();
+
+    // Only create the real Artist account when the Developer grants manual Green Light!
+    if (action === "approve" && !db.users.some((u) => u.username === req.username)) {
+      const userId = randomUUID();
+      let creatorId = `u-${req.username.replace(/[^a-z0-9]+/g, "-")}`;
+      while (db.creators.some((c) => c.id === creatorId)) creatorId += "-x";
+      db.users.push({
+        id: userId,
+        username: req.username,
+        passwordHash: req.passwordHash,
+        role: "creator",
+        creatorId,
+        createdAt: new Date().toISOString(),
+      });
+      db.creators.push({
+        id: creatorId,
+        userId,
+        listed: true,
+        name: req.artistName,
+        handle: req.handle,
+        niche: req.specialization,
+        city: req.city,
+        country: "Romania",
+        platforms: ["instagram", "tiktok"],
+        followers: Math.max(1000, req.spotifyListeners),
+        engagement: 7.4,
+        audienceAge: [17, 27],
+        audienceInterests: req.interests,
+        tags: req.interests,
+        vibe: req.vibe,
+        fee: req.fee,
+        bio: req.bio,
+      });
+    }
+
+    return { request: stripVerification(req) };
+  });
 }
