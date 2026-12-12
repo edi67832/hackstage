@@ -4,29 +4,35 @@
 // before they can be cast; everyone can come back and change it.
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Figure, paperOf } from "@/components/Portrait";
+import { CharacterEditor } from "@/components/CharacterEditor";
+import { Figure } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
 import { button, wrap } from "@/components/ui";
 import { INTEREST_LABEL, VIBE_LABEL, t } from "@/lib/i18n";
+import { useLooks } from "@/lib/looks";
 import { usePhrases } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import type { Creator } from "@/lib/types";
 import { INTERESTS, PLATFORMS, PLATFORM_LABEL, VIBES } from "@/lib/vocab";
 
-type Profile = Omit<Creator, "photo">;
+type Profile = Creator;
 
 const input =
   "mt-1.5 block w-full rounded-md border-[1.5px] border-ink/25 bg-wall px-3 py-2.5 text-base hover:border-ink focus:border-ink focus:outline-none";
+/** In the address while the character editor is open, so the phone's back button closes it. */
+const EDITING = "#character";
 
 export default function ProfilePage() {
   const { lang, tr, say } = usePhrases();
   const { user, refresh } = useSession();
+  const { paperOf, ready } = useLooks();
   const router = useRouter();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [wasListed, setWasListed] = useState(true);
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
   const isCreator = user?.role === "creator";
 
   useEffect(() => {
@@ -38,6 +44,19 @@ export default function ProfilePage() {
       })
       .catch((e) => setError(e instanceof Error ? e.message : "We couldn't load your profile."));
   }, [isCreator]);
+
+  useEffect(() => {
+    const read = () => setEditing(window.location.hash === EDITING);
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+
+  function closeEditor() {
+    window.history.replaceState(null, "", window.location.pathname);
+    setEditing(false);
+    window.scrollTo(0, 0);
+  }
 
   const set = (patch: Partial<Profile>) => {
     setSaved(false);
@@ -70,6 +89,15 @@ export default function ProfilePage() {
     }
   }
 
+  // The form's answers live in this component, so nothing typed is lost while the editor is open.
+  if (editing && profile && ready) {
+    return (
+      <Shell current="profile" role="creator">
+        <CharacterEditor id={profile.id} onClose={closeEditor} />
+      </Shell>
+    );
+  }
+
   return (
     <Shell current="profile" role="creator">
       <div className={`${wrap} pt-6 pb-16 md:pt-10`}>
@@ -90,8 +118,13 @@ export default function ProfilePage() {
                   ? tr("This is what brands match against. Keep it true and you'll get offers that fit.")
                   : tr("Tell brands who you are and who follows you. Once you save, you show up in their casting and can get offers.")}
               </p>
-              <div className="mt-8 hidden aspect-[4/5] max-w-[360px] items-end overflow-hidden rounded-xl lg:flex" style={{ background: paperOf(profile.id) }}>
-                <Figure id={profile.id} className="block w-full" />
+              <div className="mt-8 flex max-w-[360px] items-center gap-4 lg:block">
+                <div className="flex aspect-[4/5] w-28 shrink-0 items-end overflow-hidden rounded-xl lg:w-full" style={{ background: paperOf(profile.id) }}>
+                  <Figure id={profile.id} className="block w-full" />
+                </div>
+                <a href={EDITING} aria-disabled={!ready} className={`${button.quiet} lg:mt-4 lg:w-full`}>
+                  {tr("Change your character")}
+                </a>
               </div>
             </div>
 

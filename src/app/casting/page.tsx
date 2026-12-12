@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { CreatorSheet } from "@/components/CreatorSheet";
-import { Figure, paperOf } from "@/components/Portrait";
+import { Figure } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
 import { CheckIcon, PlusIcon, Thumb, button, wrap } from "@/components/ui";
 import { PAPERS } from "@/data/looks";
@@ -17,6 +17,7 @@ import { CUT_LINE } from "@/lib/scoring";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
 import type { Match, MatchResult } from "@/lib/types";
+import { useLooks } from "@/lib/looks";
 
 const MAX_PICKS = 5;
 type Sort = "fit" | "followers";
@@ -236,6 +237,7 @@ function CompCard({
   onOpen: () => void;
   onPick: () => void;
 }) {
+  const { paperOf } = useLooks();
   const { say } = usePhrases();
   const c = match.creator;
   const copy = t(lang).casting;

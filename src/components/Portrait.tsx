@@ -1,8 +1,11 @@
+"use client";
+
 // Cut-paper portraits, drawn in code from data/looks.ts. No image files needed.
 // Every portrait shares one 300 x 380 canvas and is cut off at the bottom edge,
 // so it can stand on a card or shoulder to shoulder in a group shot.
 import { useId } from "react";
-import { PAPERS, lookOf, type Look } from "@/data/looks";
+import type { Look } from "@/data/looks";
+import { useLooks } from "@/lib/looks";
 
 const INK = "#35102a";
 const SHADE = "rgb(70 12 48 / 0.16)";
@@ -13,22 +16,36 @@ const FACE = {
   round: "M93 134C93 86 118 64 150 64S207 86 207 134C207 178 182 207 150 207S93 178 93 134Z",
 };
 
+// The fabric around the face, with the face cut out.
+const SCARF =
+  "M150 40C96 40 76 84 80 138C82 184 100 226 150 238C200 226 218 184 220 138C224 84 204 40 150 40ZM150 78C184 78 198 100 198 132C198 170 178 211 150 211S102 170 102 132C102 100 116 78 150 78Z";
+
 const BODY = "M28 380C30 318 52 292 88 278L128 262C138 280 162 280 172 262L212 278C248 292 270 318 272 380Z";
 
-export function paperOf(id: string) {
-  return PAPERS[lookOf(id).paper];
+// Hats press the hair down: only what hangs below the brim shows.
+const UNDER_HAT = "M0 380V150C40 112 74 98 100 94H200C226 98 260 112 300 150V380Z";
+const HATS = ["beanie", "cap", "bucket"] as const;
+
+/** A creator as they look everywhere in the app: their own character if they made one. Decorative: the name is always in text nearby. */
+export function Figure({ id, className }: { id: string; className?: string }) {
+  const { lookFor } = useLooks();
+  return <Character look={lookFor(id)} className={className} />;
 }
 
-/** The person only, on a transparent ground. Decorative: the name is always in text nearby. */
-export function Figure({ id, className = "" }: { id: string; className?: string }) {
+/** The person only, on a transparent ground, drawn from a look. */
+export function Character({ look, className = "" }: { look: Look; className?: string }) {
   const uid = useId();
-  const look = lookOf(id);
   const has = (e: NonNullable<Look["extras"]>[number]) => look.extras?.includes(e) ?? false;
   const accent = look.extraColor ?? INK;
   const face = FACE[look.face ?? "oval"];
   const tilt = `rotate(${look.tilt ?? 0} 150 215)`;
   const faceClip = `${uid}f`;
   const bodyClip = `${uid}b`;
+  const hatClip = `${uid}h`;
+  const hairClip = HATS.some(has) ? `url(#${hatClip})` : undefined;
+  const scarf = has("headscarf");
+  // Accessories share one colour, so anything worn over a headscarf switches to one that stands out from it.
+  const overScarf = !scarf ? accent : accent === INK ? "#ffcf4a" : INK;
 
   return (
     <svg viewBox="0 0 300 380" preserveAspectRatio="xMidYMax meet" className={className} aria-hidden="true" focusable="false">
@@ -39,23 +56,34 @@ export function Figure({ id, className = "" }: { id: string; className?: string 
         <clipPath id={bodyClip}>
           <path d={BODY} />
         </clipPath>
+        <clipPath id={hatClip}>
+          <path d={UNDER_HAT} />
+        </clipPath>
       </defs>
 
       {has("board") && <Board color={accent} />}
+      {has("guitar") && <Guitar color={accent} />}
       <g transform={tilt}>
-        <HairBack look={look} />
+        {scarf ? (
+          <path d="M150 42C98 42 78 84 82 138C84 190 74 226 60 262H240C226 226 216 190 218 138C222 84 202 42 150 42Z" fill={accent} />
+        ) : (
+          <g clipPath={look.hair === "afro" ? undefined : hairClip}>
+            <HairBack look={look} />
+          </g>
+        )}
       </g>
 
       {/* neck, then clothes */}
       <path d="M124 180H176V262C176 290 124 290 124 262Z" fill={look.skin} />
       <path d="M124 196C138 222 162 222 176 196V226C160 240 140 240 124 226Z" fill={SHADE} />
       <TopWear look={look} clip={bodyClip} />
+      {scarf && <ScarfDrape color={accent} />}
       {has("chain") && (
-        <path d="M118 270C122 316 178 316 182 270" fill="none" stroke={accent} strokeWidth="6" strokeLinecap="round" strokeDasharray="1 9" />
+        <path d="M118 270C122 316 178 316 182 270" fill="none" stroke={overScarf} strokeWidth="6" strokeLinecap="round" strokeDasharray="1 9" />
       )}
-      {has("towel") && <Towel color={accent} />}
-      {has("neckphones") && <NeckPhones color={accent} />}
-      {has("camera") && <Camera color={accent} />}
+      {has("towel") && <Towel color={overScarf} />}
+      {has("neckphones") && <NeckPhones color={overScarf} />}
+      {has("camera") && <Camera color={overScarf} />}
 
       <g transform={tilt}>
         <ellipse cx="97" cy="140" rx="11" ry="16" fill={look.skin} />
@@ -83,7 +111,16 @@ export function Figure({ id, className = "" }: { id: string; className?: string 
 
         <Face look={look} shades={has("shades")} />
         {has("moustache") && <path d="M150 168C140 160 124 164 118 176C130 180 144 180 150 174C156 180 170 180 182 176C176 164 160 160 150 168Z" fill={look.hairColor} />}
-        <HairFront look={look} clip={faceClip} />
+        {scarf ? (
+          <>
+            <path d={SCARF} fill={accent} fillRule="evenodd" />
+            <path d="M150 40C204 40 224 84 220 138C218 184 200 226 150 238V211C178 211 198 170 198 132C198 100 184 78 150 78Z" fill={SHADE} />
+          </>
+        ) : (
+          <g clipPath={hairClip}>
+            <HairFront look={look} clip={faceClip} />
+          </g>
+        )}
 
         {has("glasses") && (
           <g fill="rgb(255 255 255 / 0.28)" stroke={accent} strokeWidth="5">
@@ -101,13 +138,13 @@ export function Figure({ id, className = "" }: { id: string; className?: string 
             <path d="M163 129L177 129L164 144Z" fill="#fff" opacity="0.3" />
           </g>
         )}
-        {has("hoops") && (
+        {has("hoops") && !scarf && (
           <g fill="none" stroke={accent} strokeWidth="5">
             <circle cx="95" cy="169" r="13" />
             <circle cx="205" cy="169" r="13" />
           </g>
         )}
-        {has("drops") && (
+        {has("drops") && !scarf && (
           <g fill={accent}>
             <circle cx="95" cy="162" r="6" />
             <circle cx="95" cy="177" r="9" />
@@ -123,6 +160,16 @@ export function Figure({ id, className = "" }: { id: string; className?: string 
             <path d="M104 92V111M120 92V111M136 92V111M152 92V111M168 92V111M184 92V111M199 92V111" stroke={SHADE} strokeWidth="4" strokeLinecap="round" />
           </>
         )}
+        {has("cap") && (
+          <>
+            <path d="M93 102C88 54 116 36 150 36S212 54 207 102Z" fill={accent} />
+            <path d="M160 36C196 40 210 62 207 102H176C180 76 176 54 160 36Z" fill={SHADE} />
+            <path d="M150 37C132 48 124 70 122 96" fill="none" stroke={SHADE} strokeWidth="4" strokeLinecap="round" />
+            <circle cx="150" cy="36" r="6" fill={accent} />
+            <path d="M88 100C96 84 140 80 176 86C212 92 238 104 244 114C246 122 236 122 226 119C186 108 132 106 98 112C88 114 84 108 88 100Z" fill={accent} />
+            <path d="M88 100C96 84 140 80 176 86C212 92 238 104 244 114C246 122 236 122 226 119C186 108 132 106 98 112C88 114 84 108 88 100Z" fill={SHADE} />
+          </>
+        )}
         {has("bucket") && (
           <>
             <path d="M102 90L112 46C116 36 184 36 188 46L198 90Z" fill={accent} />
@@ -133,9 +180,9 @@ export function Figure({ id, className = "" }: { id: string; className?: string 
         )}
         {(has("headphones") || has("headset")) && (
           <>
-            <path d="M92 138C78 34 222 34 208 138" fill="none" stroke={accent} strokeWidth="13" />
-            <rect x="76" y="114" width="28" height="54" rx="13" fill={accent} />
-            <rect x="196" y="114" width="28" height="54" rx="13" fill={accent} />
+            <path d="M92 138C78 34 222 34 208 138" fill="none" stroke={overScarf} strokeWidth="13" />
+            <rect x="76" y="114" width="28" height="54" rx="13" fill={overScarf} />
+            <rect x="196" y="114" width="28" height="54" rx="13" fill={overScarf} />
             <rect x="196" y="114" width="28" height="54" rx="13" fill={SHADE} />
             {has("headset") && (
               <>
@@ -229,6 +276,10 @@ function EyePair({ kind, skin }: { kind: Look["eyes"]; skin: string }) {
 
 function HairBack({ look }: { look: Look }) {
   const f = look.hairColor;
+  if (look.hair === "afro" && HATS.some((hat) => look.extras?.includes(hat))) {
+    // Squeezed out on both sides of the hat.
+    return <path d="M96 92C62 84 40 112 56 136C46 162 72 188 104 176H196C228 188 254 162 244 136C260 112 238 84 204 92Z" fill={f} />;
+  }
   switch (look.hair) {
     case "long":
       return <path d="M150 42C98 42 78 84 80 140C82 200 70 250 74 300H226C230 250 218 200 220 140C222 84 202 42 150 42Z" fill={f} />;
@@ -274,7 +325,7 @@ function HairBack({ look }: { look: Look }) {
 
 function HairFront({ look, clip }: { look: Look; clip: string }) {
   const f = look.hairColor;
-  const covered = look.extras?.some((e) => e === "beanie" || e === "bucket");
+  const covered = look.extras?.some((e) => (HATS as readonly string[]).includes(e));
   switch (look.hair) {
     case "crop":
       return <path d={covered ? "M95 128C92 106 96 96 104 92H196C204 96 208 106 205 128C200 118 198 110 194 104H106C102 110 100 118 95 128Z" : "M95 128C86 76 108 44 152 44C194 44 214 76 205 128C201 116 198 106 192 98C172 104 128 104 110 94C102 104 99 116 95 128Z"} fill={f} />;
@@ -351,8 +402,43 @@ function TopWear({ look, clip }: { look: Look; clip: string }) {
       <g clipPath={`url(#${clip})`}>
         {top === "stripes" && [290, 314, 338, 362].map((y) => <path key={y} d={`M10 ${y + 6}Q150 ${y - 12} 290 ${y + 6}`} fill="none" stroke={a} strokeWidth="11" />)}
         {top === "tee" && <path d="M112 268C118 304 182 304 188 268" fill="none" stroke={a} strokeWidth="7" />}
+        {top === "varsity" && (
+          <>
+            <path d="M20 250H82C92 300 84 340 88 380H20ZM280 250H218C208 300 216 340 212 380H280Z" fill={a} />
+            <path d="M150 290V380" stroke={a} strokeWidth="5" />
+            {[322, 350].map((y) => (
+              <circle key={y} cx="161" cy={y} r="4.5" fill={a} />
+            ))}
+            <path d="M104 318L112 304L120 318L136 320L124 331L127 346L112 338L97 346L100 331L88 320Z" transform="translate(28 72) scale(0.78)" fill={a} />
+          </>
+        )}
+        {top === "floral" &&
+          [[66, 306, 0], [106, 340, 20], [58, 360, 40], [196, 336, 10], [238, 304, 30], [242, 358, 0], [128, 376, 15], [176, 374, 45], [88, 284, 30], [214, 280, 12]].map(([x, y, r]) => (
+            <g key={`${x}-${y}`} transform={`translate(${x} ${y}) rotate(${r})`}>
+              {[0, 72, 144, 216, 288].map((d) => (
+                <ellipse key={d} cy="-8" rx="5" ry="7" fill={a} transform={`rotate(${d})`} />
+              ))}
+              <circle r="4" fill="#ffcf4a" />
+            </g>
+          ))}
+        {top === "sequins" &&
+          [276, 292, 308, 324, 340, 356, 372].map((y, row) => (
+            <g key={y} fill={a}>
+              {Array.from({ length: 17 }, (_, i) => (
+                <circle key={i} cx={20 + i * 17 + (row % 2) * 8} cy={y} r={(i * 5 + row * 3) % 4 === 0 ? 5.5 : 3} opacity={(i * 7 + row) % 3 === 0 ? 1 : 0.5} />
+              ))}
+            </g>
+          ))}
         {shade}
       </g>
+      {top === "sequins" && <path d="M112 250C104 306 196 306 188 250L176 236H124Z" fill={skin} />}
+      {top === "varsity" && (
+        <>
+          <path d="M122 250L150 304L178 250V236H122Z" fill={skin} />
+          <path d="M120 246L106 262L146 318L152 304ZM180 246L194 262L154 318L148 304Z" fill={a} />
+          <path d="M113 254L149 311M187 254L151 311" fill="none" stroke={c} strokeWidth="4" />
+        </>
+      )}
       {(top === "tee" || top === "stripes") && <path d="M120 262C126 292 174 292 180 262L176 240H124Z" fill={skin} />}
       {top === "roll" && (
         <>
@@ -367,11 +453,11 @@ function TopWear({ look, clip }: { look: Look; clip: string }) {
           <path d="M132 308V350M168 308V342" stroke={a} strokeWidth="6" strokeLinecap="round" />
         </>
       )}
-      {top === "collar" && (
+      {(top === "collar" || top === "floral") && (
         <>
           <path d="M124 252L150 312L176 252Z" fill={skin} />
           <path d="M122 244L98 268L122 306L150 308ZM178 244L202 268L178 306L150 308Z" fill={c} />
-          <path d="M122 244L98 268L122 306L150 308ZM178 244L202 268L178 306L150 308Z" fill={a} opacity="0.55" />
+          <path d="M122 244L98 268L122 306L150 308ZM178 244L202 268L178 306L150 308Z" fill={top === "floral" ? SHADE : a} opacity="0.55" />
           <path d="M150 310V380" stroke={SHADE} strokeWidth="5" />
         </>
       )}
@@ -384,6 +470,30 @@ function TopWear({ look, clip }: { look: Look; clip: string }) {
         </>
       )}
     </>
+  );
+}
+
+function ScarfDrape({ color }: { color: string }) {
+  return (
+    <>
+      <path d="M92 206C70 246 72 292 112 312C150 330 206 318 222 284C230 258 222 230 206 206Z" fill={color} />
+      <path d="M100 222C112 262 158 282 212 262" fill="none" stroke={SHADE} strokeWidth="7" strokeLinecap="round" />
+    </>
+  );
+}
+
+// Worn on the back: the neck and headstock rise over one shoulder.
+function Guitar({ color }: { color: string }) {
+  return (
+    <g transform="rotate(12 232 250) translate(-4 0)">
+      <rect x="226" y="106" width="20" height="260" rx="4" fill="#6d3a24" />
+      {[140, 162, 184, 206, 228].map((y) => (
+        <path key={y} d={`M226 ${y}H246`} stroke="#eac173" strokeWidth="3" />
+      ))}
+      <path d="M220 62C228 56 244 56 252 62L248 110H224Z" fill={color} />
+      <path d="M216 72H222M215 87H223M250 72H256M249 87H257" stroke="#cfc4d2" strokeWidth="7" strokeLinecap="round" />
+      <path d="M232 64V366M240 64V366" stroke="#fffaf4" strokeOpacity="0.7" strokeWidth="1.8" />
+    </g>
   );
 }
 

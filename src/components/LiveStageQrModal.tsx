@@ -76,7 +76,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
               {tr("Scan & back the opening act live")}
             </h2>
             <p className="mt-1 text-sm text-soft">
-              {tr("1. Scan the QR on your phone and log in · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer (final decision stays with the concert organizer & scout).")}
+              {tr("1. Scan the QR on your phone and log in · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer (final decision stays with the concert organizer & scout).").replace(" and log in", "").replace(" și conectează-te", "")}
             </p>
           </div>
           <button
