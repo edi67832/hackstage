@@ -15,6 +15,7 @@ import type {
   MatchResult,
   ScoutApplication,
   ScoutApplicationStatus,
+  SlotSponsorship,
   TicketOrder,
   VerifiedArtistProfile,
 } from "./types";
@@ -29,6 +30,8 @@ type State = {
   scoutApplications: Record<string, ScoutApplication>;
   /** Keyed by eventId -> list of extra accepted opening act names/ids (from Supabase) */
   acceptedOpeningActs: Record<string, { id: string; name: string; specialization: string }[]>;
+  /** Keyed by eventId -> brand sponsoring the concert's opening act slot (from Supabase) */
+  sponsorships: Record<string, SlotSponsorship>;
   // The business draft: Brief -> Casting -> Campaign.
   briefText: string;
   brief: Brief | null;
@@ -43,6 +46,7 @@ const EMPTY: State = {
   eventTicketCounts: {},
   scoutApplications: {},
   acceptedOpeningActs: {},
+  sponsorships: {},
   briefText: "",
   brief: null,
   matches: null,
@@ -73,6 +77,15 @@ type Store = State & {
   completeVerification: (profile: VerifiedArtistProfile) => Promise<VerifiedArtistProfile>;
   saveScoutApplication: (app: ScoutApplication) => Promise<ScoutApplication>;
   respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => Promise<void>;
+  sponsorSlot: (input: {
+    eventId: string;
+    brandName: string;
+    product: string;
+    amountEur: number;
+    deliverable: string;
+    perkCode: string;
+  }) => Promise<SlotSponsorship>;
+  cancelSponsorship: (eventId: string) => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -115,14 +128,23 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
     async function hydrate() {
       try {
-        const ticketRes = await fetch("/api/tickets", { cache: "no-store" });
-        if (ticketRes.ok && active) {
-          const data = await ticketRes.json();
+        const [ticketRes, sponsorRes] = await Promise.all([
+          fetch("/api/tickets", { cache: "no-store" }),
+          fetch("/api/sponsorships", { cache: "no-store" }),
+        ]);
+        const ticketData = ticketRes.ok ? await ticketRes.json() : null;
+        const sponsorData = sponsorRes.ok ? await sponsorRes.json() : null;
+        if (active) {
+          const sponsorships: Record<string, SlotSponsorship> = {};
+          for (const sp of (sponsorData?.sponsorships ?? []) as SlotSponsorship[]) {
+            sponsorships[sp.eventId] = sp;
+          }
           setState((s) => ({
             ...s,
-            eventTicketCounts: data.counts ?? {},
-            acceptedOpeningActs: data.acceptedOpeningActs ?? {},
-            tickets: user ? (data.tickets ?? []) : s.tickets,
+            eventTicketCounts: ticketData?.counts ?? s.eventTicketCounts,
+            acceptedOpeningActs: ticketData?.acceptedOpeningActs ?? s.acceptedOpeningActs,
+            tickets: user && ticketData ? (ticketData.tickets ?? []) : s.tickets,
+            sponsorships: sponsorData ? sponsorships : s.sponsorships,
           }));
         }
       } catch {
@@ -200,6 +222,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...EMPTY,
         eventTicketCounts: s.eventTicketCounts,
         acceptedOpeningActs: s.acceptedOpeningActs,
+        sponsorships: s.sponsorships,
         tickets: keepTickets ? s.tickets : [],
       })),
     [],
@@ -272,6 +295,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const sponsorSlot = useCallback(
+    async (input: {
+      eventId: string;
+      brandName: string;
+      product: string;
+      amountEur: number;
+      deliverable: string;
+      perkCode: string;
+    }) => {
+      const { sponsorship } = await post<{ sponsorship: SlotSponsorship }>("/api/sponsorships", input);
+      setState((s) => ({
+        ...s,
+        sponsorships: { ...s.sponsorships, [sponsorship.eventId]: sponsorship },
+      }));
+      return sponsorship;
+    },
+    [],
+  );
+
+  const cancelSponsorship = useCallback(async (eventId: string) => {
+    const res = await fetch("/api/sponsorships", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(json.error ?? "Could not cancel sponsorship.");
+    setState((s) => {
+      const next = { ...s.sponsorships };
+      delete next[eventId];
+      return { ...s, sponsorships: next };
+    });
+  }, []);
+
   const value = useMemo(
     () => ({
       ...state,
@@ -285,6 +342,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       completeVerification,
       saveScoutApplication,
       respondToScoutOffer,
+      sponsorSlot,
+      cancelSponsorship,
     }),
     [
       state,
@@ -298,6 +357,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       completeVerification,
       saveScoutApplication,
       respondToScoutOffer,
+      sponsorSlot,
+      cancelSponsorship,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

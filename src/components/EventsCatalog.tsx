@@ -10,7 +10,7 @@ import { EVENTS } from "@/data/events";
 import { euro } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
-import type { Creator, EventItem } from "@/lib/types";
+import type { Creator, EventItem, SlotSponsorship } from "@/lib/types";
 import { ArtistProfileSheet } from "./ArtistProfileSheet";
 import { Figure } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button, textLink, wrap } from "./ui";
@@ -23,6 +23,7 @@ export function EventsCatalog() {
   const [city, setCity] = useState<string>("All cities");
   const [genre, setGenre] = useState<string>("All genres");
   const [ticketEvent, setTicketEvent] = useState<EventItem | null>(null);
+  const [sponsorEvent, setSponsorEvent] = useState<EventItem | null>(null);
   const [profileCreator, setProfileCreator] = useState<Creator | null>(null);
 
   const genres = ["All genres", ...Array.from(new Set(EVENTS.map((e) => e.genre)))];
@@ -80,6 +81,8 @@ export function EventsCatalog() {
           const headlinerMeta = headliner ? getArtistMeta(headliner) : null;
           const baseOpeners = ev.openingActIds.flatMap((id) => getCreator(id) ?? []);
           const acceptedOpeners = store.acceptedOpeningActs[ev.id] ?? [];
+          const sponsor = store.sponsorships[ev.id];
+          const isMySponsorship = Boolean(sponsor && user?.role === "business" && sponsor.businessId === user.id);
           const boughtCount = store.eventTicketCounts[ev.id] ?? 0;
 
           return (
@@ -167,23 +170,78 @@ export function EventsCatalog() {
                   )}
                 </div>
 
-                {/* Scout slot note (separates Client CTA vs Artist CTA cleanly) */}
+                {/* Scout slot + Brand Sponsorship */}
                 {ev.scoutSlot && (
-                  <div className="mt-4 rounded-lg border border-dashed border-ink/25 bg-floor/60 px-3 py-2.5 text-xs">
-                    <p className="font-bold">
-                      Open slot: {ev.scoutSlot.roleTitle}
-                    </p>
-                    <p className="mt-0.5 text-soft">
-                      Scout: {ev.scoutSlot.scoutName} ({ev.scoutSlot.scoutTeam})
-                    </p>
-                    {isArtist ? (
-                      <Link href={`/studio?event=${ev.id}`} className={`${textLink} mt-1 inline-block text-xs`}>
-                        Send pitch to scout in Artist Studio →
-                      </Link>
-                    ) : user?.role !== "business" ? (
-                      <Link href="/verify" className={`${textLink} mt-1 inline-block text-xs`}>
-                        Are you an artist? Get verified to apply →
-                      </Link>
+                  <div className="mt-4 space-y-2.5 rounded-lg border border-dashed border-ink/25 bg-floor/60 px-3 py-2.5 text-xs">
+                    <div>
+                      <p className="font-bold">Open slot: {ev.scoutSlot.roleTitle}</p>
+                      <p className="mt-0.5 text-soft">
+                        Scout: {ev.scoutSlot.scoutName} ({ev.scoutSlot.scoutTeam})
+                      </p>
+                      {isArtist ? (
+                        <Link href={`/studio?event=${ev.id}`} className={`${textLink} mt-1 inline-block text-xs`}>
+                          Send pitch to scout in Artist Studio →
+                        </Link>
+                      ) : user?.role !== "business" ? (
+                        <Link href="/verify" className={`${textLink} mt-1 inline-block text-xs`}>
+                          Are you an artist? Get verified to apply →
+                        </Link>
+                      ) : null}
+                    </div>
+
+                    {sponsor ? (
+                      <div className="rounded-lg bg-key/35 px-3 py-2 text-ink">
+                        <div className="flex flex-wrap items-center justify-between gap-1">
+                          <span className="font-bold">Opening slot funded by {sponsor.brandName}</span>
+                          <span className="font-bold tabular-nums text-key-deep">
+                            {euro(sponsor.amountEur)} covered
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-ink/80">{sponsor.deliverable}</p>
+                        {sponsor.perkCode && (
+                          <p className="mt-1 font-semibold">
+                            Ticket-holder perk:{" "}
+                            <span className="rounded bg-ink px-1.5 py-0.5 font-mono text-[11px] text-white">
+                              {sponsor.perkCode}
+                            </span>{" "}
+                            <span className="font-normal text-ink/75">({sponsor.product})</span>
+                          </p>
+                        )}
+                        {isMySponsorship && (
+                          <div className="mt-1.5 flex gap-3 border-t border-ink/15 pt-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSponsorEvent(ev)}
+                              className={`${textLink} text-xs`}
+                            >
+                              Edit sponsorship
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => store.cancelSponsorship(ev.id).catch(() => {})}
+                              className="text-xs font-semibold text-soft underline decoration-soft/40 underline-offset-2 hover:text-alert"
+                            >
+                              Withdraw
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ) : user?.role === "business" ? (
+                      <button
+                        type="button"
+                        onClick={() => setSponsorEvent(ev)}
+                        className="flex w-full items-center justify-between rounded-lg bg-ink px-3 py-2 text-left text-xs font-bold text-white transition-colors hover:bg-ink/85"
+                      >
+                        <span>Sponsor this opening slot</span>
+                        <span className="tabular-nums text-key">{euro(ev.scoutSlot.feeEur)}+ →</span>
+                      </button>
+                    ) : !user ? (
+                      <p className="border-t border-ink/10 pt-2 text-soft">
+                        Brand?{" "}
+                        <Link href="/login?next=/" className={`${textLink} text-xs`}>
+                          Log in to sponsor this opening slot →
+                        </Link>
+                      </p>
                     ) : null}
                   </div>
                 )}
@@ -238,9 +296,22 @@ export function EventsCatalog() {
       {ticketEvent && (
         <TicketSheet
           event={ticketEvent}
+          sponsor={store.sponsorships[ticketEvent.id]}
           onClose={() => setTicketEvent(null)}
           onConfirm={async (qty) => {
             await store.buyTickets(ticketEvent.id, qty, ticketEvent.priceEur);
+          }}
+        />
+      )}
+
+      {sponsorEvent && sponsorEvent.scoutSlot && (
+        <SponsorSheet
+          event={sponsorEvent}
+          existing={store.sponsorships[sponsorEvent.id]}
+          defaultBrand={brandFromUsername(user?.username)}
+          onClose={() => setSponsorEvent(null)}
+          onSave={async (payload) => {
+            await store.sponsorSlot(payload);
           }}
         />
       )}
@@ -261,10 +332,12 @@ export function EventsCatalog() {
 
 function TicketSheet({
   event,
+  sponsor,
   onClose,
   onConfirm,
 }: {
   event: EventItem;
+  sponsor?: SlotSponsorship;
   onClose: () => void;
   onConfirm: (qty: number) => Promise<void>;
 }) {
@@ -316,6 +389,15 @@ function TicketSheet({
               {qty} ticket{qty === 1 ? "" : "s"} ({euro(qty * event.priceEur)}) saved to <strong>Your tickets</strong>.
               Show your pass code at the door from {event.doorsOpen}.
             </p>
+            {sponsor?.perkCode && (
+              <p className="mt-3 rounded-xl bg-wall/90 px-3.5 py-2.5 text-sm">
+                <strong>{sponsor.brandName} fan perk unlocked:</strong> use code{" "}
+                <span className="rounded bg-ink px-2 py-0.5 font-mono text-xs font-bold text-white">
+                  {sponsor.perkCode}
+                </span>{" "}
+                for {sponsor.product}.
+              </p>
+            )}
             <button
               type="button"
               onClick={() => ref.current?.close()}
@@ -381,6 +463,220 @@ function TicketSheet({
               </button>
             </div>
           </>
+        )}
+      </div>
+    </dialog>
+  );
+}
+
+function brandFromUsername(username?: string): string {
+  if (!username) return "";
+  if (username === "demo.business") return "Halcyon";
+  if (username === "vela.drinks") return "Vela Drinks";
+  if (username === "urban.thread") return "Urban Thread";
+  return username
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((p) => p[0].toUpperCase() + p.slice(1))
+    .join(" ");
+}
+
+function SponsorSheet({
+  event,
+  existing,
+  defaultBrand,
+  onClose,
+  onSave,
+}: {
+  event: EventItem;
+  existing?: SlotSponsorship;
+  defaultBrand: string;
+  onClose: () => void;
+  onSave: (payload: {
+    eventId: string;
+    brandName: string;
+    product: string;
+    amountEur: number;
+    deliverable: string;
+    perkCode: string;
+  }) => Promise<void>;
+}) {
+  const slot = event.scoutSlot!;
+  const ref = useRef<HTMLDialogElement>(null);
+  const [brandName, setBrandName] = useState(existing?.brandName ?? defaultBrand);
+  const [product, setProduct] = useState(existing?.product ?? "");
+  const [amountEur, setAmountEur] = useState(String(existing?.amountEur ?? slot.feeEur));
+  const [deliverable, setDeliverable] = useState(
+    existing?.deliverable ?? "1 soundcheck TikTok/Reel + 2 backstage stories tagging our brand",
+  );
+  const [perkCode, setPerkCode] = useState(existing?.perkCode ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  function fillExample() {
+    setBrandName(defaultBrand || "Halcyon");
+    setProduct("Pulse Portable Speaker");
+    setAmountEur(String(slot.feeEur));
+    setDeliverable("1 soundcheck TikTok/Reel + 2 backstage stories + logo shoutout on stage");
+    setPerkCode("STAGE15");
+  }
+
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby="sponsor-sheet-title"
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
+      <div className="flex min-h-full flex-col p-6 md:p-8">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide text-soft">
+              Sponsor opening act · {event.venue}, {event.city}
+            </p>
+            <h2 id="sponsor-sheet-title" className="display mt-1 text-4xl">
+              {event.title}
+            </h2>
+            <p className="mt-1 text-sm text-soft">
+              Fund the emerging artist&apos;s {euro(slot.feeEur)} opening fee in exchange for authentic concert-night
+              content.
+            </p>
+          </div>
+          <button
+            onClick={() => ref.current?.close()}
+            aria-label="Close"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-floor"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+
+        {done ? (
+          <div className="mt-8 rounded-2xl bg-key p-6">
+            <p className="display text-4xl">Slot sponsored!</p>
+            <p className="mt-2 leading-relaxed">
+              <strong>{brandName}</strong> is now live as the presenting sponsor for <strong>{event.title}</strong>&apos;s
+              opening act ({euro(Number(amountEur))} artist fee guaranteed). Fans, scouts, and applying artists see it
+              immediately.
+            </p>
+            <button type="button" onClick={() => ref.current?.close()} className={`${button.ink} mt-6 w-full`}>
+              Done
+            </button>
+          </div>
+        ) : (
+          <form
+            className="mt-6 flex flex-1 flex-col space-y-4"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSaving(true);
+              setError(null);
+              try {
+                await onSave({
+                  eventId: event.id,
+                  brandName,
+                  product,
+                  amountEur: Number(amountEur),
+                  deliverable,
+                  perkCode,
+                });
+                setDone(true);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : "Could not save sponsorship.");
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            <div className="flex items-center justify-between rounded-xl bg-floor px-4 py-3 text-xs">
+              <span>
+                Artist opening fee: <strong className="tabular-nums">{euro(slot.feeEur)}</strong> · {slot.setLength}
+              </span>
+              <button
+                type="button"
+                onClick={fillExample}
+                className="rounded-full bg-wall px-3 py-1 font-bold text-ink hover:bg-key"
+              >
+                Fill example
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-bold">
+                Brand name
+                <input
+                  required
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder="e.g. Halcyon"
+                  className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 text-sm font-normal focus:border-ink focus:outline-none"
+                />
+              </label>
+              <label className="block text-sm font-bold">
+                Product / drop featured
+                <input
+                  required
+                  value={product}
+                  onChange={(e) => setProduct(e.target.value)}
+                  placeholder="e.g. Pulse Speaker"
+                  className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 text-sm font-normal focus:border-ink focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block text-sm font-bold">
+                Artist fee funded (€)
+                <input
+                  required
+                  type="number"
+                  min={slot.feeEur}
+                  max={50000}
+                  value={amountEur}
+                  onChange={(e) => setAmountEur(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 text-sm font-normal tabular-nums focus:border-ink focus:outline-none"
+                />
+              </label>
+              <label className="block text-sm font-bold">
+                Ticket-holder perk code <span className="font-normal text-soft">(optional)</span>
+                <input
+                  value={perkCode}
+                  onChange={(e) => setPerkCode(e.target.value.toUpperCase())}
+                  placeholder="e.g. STAGE15"
+                  className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 font-mono text-sm font-normal uppercase focus:border-ink focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <label className="block text-sm font-bold">
+              What the opening artist posts in exchange
+              <textarea
+                required
+                rows={2}
+                value={deliverable}
+                onChange={(e) => setDeliverable(e.target.value)}
+                className="mt-1 block w-full resize-none rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 text-sm font-normal focus:border-ink focus:outline-none"
+              />
+            </label>
+
+            {error && <p className="text-sm font-semibold text-alert">{error}</p>}
+
+            <div className="mt-auto pt-4">
+              <button type="submit" disabled={saving} className={`${button.primary} w-full`}>
+                {saving
+                  ? "Publishing sponsorship…"
+                  : existing
+                    ? `Update sponsorship · ${euro(Number(amountEur) || slot.feeEur)}`
+                    : `Fund opening slot · ${euro(Number(amountEur) || slot.feeEur)}`}
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </dialog>

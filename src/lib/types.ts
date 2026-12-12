@@ -304,3 +304,16 @@ export type ScoutApplication = {
   counterNote?: string;
   submittedAt: string;
 };
+
+/** A brand sponsoring an emerging artist's opening act slot at a live concert. */
+export type SlotSponsorship = {
+  id: string;
+  eventId: string;
+  businessId: string;
+  brandName: string;
+  product: string;
+  amountEur: number;
+  deliverable: string;
+  perkCode: string;
+  createdAt: string;
+};

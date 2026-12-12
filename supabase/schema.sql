@@ -139,6 +139,19 @@ create table if not exists public.scout_applications (
 create index if not exists scout_applications_user_idx on public.scout_applications(user_id, created_at desc);
 create index if not exists scout_applications_event_status_idx on public.scout_applications(event_id, status);
 
+create table if not exists public.slot_sponsorships (
+  id uuid primary key default gen_random_uuid(),
+  event_id text unique not null,
+  business_id uuid not null references public.users(id) on delete cascade,
+  brand_name text not null,
+  product text not null,
+  amount_eur integer not null check (amount_eur > 0),
+  deliverable text not null,
+  perk_code text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists slot_sponsorships_business_idx on public.slot_sponsorships(business_id, created_at desc);
+
 -- Enable Row Level Security on all tables.
 alter table public.app_meta enable row level security;
 alter table public.users enable row level security;
@@ -150,3 +163,4 @@ alter table public.brief_submissions enable row level security;
 alter table public.ticket_orders enable row level security;
 alter table public.verified_artists enable row level security;
 alter table public.scout_applications enable row level security;
+alter table public.slot_sponsorships enable row level security;

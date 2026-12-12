@@ -154,6 +154,7 @@ function StudioInner() {
             const slot = ev.scoutSlot!;
             const headliner = getCreator(ev.headlinerId);
             const app = store.scoutApplications[ev.id];
+            const sponsor = store.sponsorships[ev.id];
             const isOpen = activeEventId === ev.id;
 
             return (
@@ -170,8 +171,17 @@ function StudioInner() {
                       </div>
                       <h3 className="display mt-1.5 text-3xl">{ev.title}</h3>
                       <p className="mt-1 text-sm font-semibold">
-                        {slot.roleTitle} · <span className="text-key-deep">{euro(slot.feeEur)}</span>
+                        {slot.roleTitle} ·{" "}
+                        <span className="text-key-deep">{euro(sponsor ? sponsor.amountEur : slot.feeEur)}</span>
                       </p>
+                      {sponsor && (
+                        <div className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg bg-key/40 px-3 py-1.5 text-xs">
+                          <span className="font-bold text-ink">
+                            Funded by {sponsor.brandName} ({sponsor.product})
+                          </span>
+                          <span className="text-ink/80">· {sponsor.deliverable}</span>
+                        </div>
+                      )}
                       <p className="mt-1 text-xs text-soft">
                         Scout: <strong className="text-ink">{slot.scoutName}</strong> ({slot.scoutTeam}) · Set:{" "}
                         {slot.setLength}

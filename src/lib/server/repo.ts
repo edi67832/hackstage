@@ -15,6 +15,7 @@ import type {
   ScoutApplicationStatus,
   SentCampaign,
   SentOffer,
+  SlotSponsorship,
   TicketOrder,
   VerifiedArtistProfile,
 } from "@/lib/types";
@@ -158,6 +159,18 @@ type ScoutApplicationRow = {
   submitted_at: string;
 };
 
+type SlotSponsorshipRow = {
+  id: string;
+  event_id: string;
+  business_id: string;
+  brand_name: string;
+  product: string;
+  amount_eur: number;
+  deliverable: string;
+  perk_code: string;
+  created_at: string;
+};
+
 function toUser(row: UserRow): UserRecord {
   const out: UserRecord = {
     id: row.id,
@@ -280,6 +293,20 @@ function toScoutApplication(row: ScoutApplicationRow): ScoutApplication {
   };
   if (row.counter_note) out.counterNote = row.counter_note;
   return out;
+}
+
+function toSlotSponsorship(row: SlotSponsorshipRow): SlotSponsorship {
+  return {
+    id: row.id,
+    eventId: row.event_id,
+    businessId: row.business_id,
+    brandName: row.brand_name,
+    product: row.product,
+    amountEur: row.amount_eur,
+    deliverable: row.deliverable,
+    perkCode: row.perk_code,
+    createdAt: row.created_at,
+  };
 }
 
 function assertOk<T>(res: { data: T; error: { message: string } | null }, context: string): T {
@@ -1079,4 +1106,68 @@ export async function listAcceptedOpeningActs(): Promise<
     }
   }
   return out;
+}
+
+// ---------- Concert opening-slot sponsorships ----------
+
+export async function listSlotSponsorships(): Promise<SlotSponsorship[]> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb.from("slot_sponsorships").select("*").order("created_at", { ascending: false }),
+      "listSlotSponsorships",
+    ) ?? [];
+  return (rows as SlotSponsorshipRow[]).map(toSlotSponsorship);
+}
+
+export async function upsertSlotSponsorship(
+  input: Omit<SlotSponsorship, "id" | "createdAt">,
+): Promise<SlotSponsorship | "taken"> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const existing = assertOk(
+    await sb.from("slot_sponsorships").select("business_id").eq("event_id", input.eventId).maybeSingle(),
+    "upsertSlotSponsorship_check",
+  );
+  if (existing && (existing as { business_id: string }).business_id !== input.businessId) {
+    return "taken";
+  }
+
+  const row = assertOk(
+    await sb
+      .from("slot_sponsorships")
+      .upsert(
+        {
+          event_id: input.eventId,
+          business_id: input.businessId,
+          brand_name: input.brandName,
+          product: input.product,
+          amount_eur: input.amountEur,
+          deliverable: input.deliverable,
+          perk_code: input.perkCode,
+        },
+        { onConflict: "event_id" },
+      )
+      .select("*")
+      .single(),
+    "upsertSlotSponsorship",
+  );
+  return toSlotSponsorship(row as SlotSponsorshipRow);
+}
+
+export async function deleteSlotSponsorship(eventId: string, businessId: string): Promise<boolean> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb
+        .from("slot_sponsorships")
+        .delete()
+        .eq("event_id", eventId)
+        .eq("business_id", businessId)
+        .select("id"),
+      "deleteSlotSponsorship",
+    ) ?? [];
+  return rows.length > 0;
 }
