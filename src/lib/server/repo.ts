@@ -1,5 +1,7 @@
 // The app's data access layer backed by Supabase (PostgreSQL).
 // Server-only: route handlers call these functions, never Supabase directly.
+import { promises as fs } from "node:fs";
+import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { CREATORS } from "@/data/creators";
 import type {
@@ -18,9 +20,12 @@ import type {
   SentOffer,
   SlotSponsorship,
   TicketOrder,
+  VerificationRequest,
+  VerificationRequestStatus,
   VerifiedArtistProfile,
 } from "@/lib/types";
 import type { Interest, Vibe } from "@/lib/vocab";
+import { runBotVerification, type VerificationInput } from "./bot-verify";
 import { DEMO_BUSINESSES, buildHistory } from "./history";
 import { hashPassword } from "./password";
 import { getSupabaseAdmin } from "./supabase";
@@ -39,8 +44,9 @@ export type CreatorRecord = Creator & { userId: string | null; listed: boolean }
 
 type SessionRecord = { tokenHash: string; userId: string; expiresAt: string };
 
-const DB_VERSION = 3;
+export type VerificationRequestRecord = VerificationRequest & { passwordHash: string };
 
+const DB_VERSION = 3;
 /** Every seeded creator signs in with firstname.lastname and this password. */
 export const SEED_CREATOR_PASSWORD = "creator123";
 /** A ready-made business account for testing. */
@@ -1258,4 +1264,159 @@ export async function castOpenerVote(input: {
   );
 
   return { ok: true };
+}
+
+// ---------- Creator Verification Requests (AI Pre-Check + Developer Manual Approval) ----------
+
+const VR_FILE = path.join(process.cwd(), "data", "verification-requests.json");
+let vrMemory: VerificationRequestRecord[] | null = null;
+
+function stripVerification(r: VerificationRequestRecord): VerificationRequest {
+  const out: Partial<VerificationRequestRecord> = { ...r };
+  delete out.passwordHash;
+  return out as VerificationRequest;
+}
+
+async function seedVerificationList(): Promise<VerificationRequestRecord[]> {
+  const hash = await hashPassword(SEED_CREATOR_PASSWORD);
+  const s1: VerificationInput = {
+    artistName: "Selly & Global Records",
+    handle: "@selly.global",
+    specialization: "Pop & hip-hop stage production, viral music collabs",
+    setup: "4-piece band",
+    city: "Bucharest",
+    spotifyUrl: "https://open.spotify.com/artist/selly-global-records",
+    spotifyListeners: 94000,
+    fee: 1200,
+    localBuzz: "Headline student festivals & major Romanian YouTube music releases",
+    demoTitle: "Bucharest Nights (Live Studio Cut)",
+    bio: "High-energy live pop & rap collective bringing massive Gen-Z turnout.",
+    vibe: ["energetic", "bold", "authentic"],
+    interests: ["music", "pop", "hiphop", "festivals"],
+  };
+  return [
+    {
+      id: "vr-seed-selly",
+      username: "selly.global",
+      email: "booking@sellyglobal.demo",
+      ...s1,
+      botReport: runBotVerification(s1),
+      status: "pending",
+      createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+      reviewedAt: null,
+      passwordHash: hash,
+    },
+  ];
+}
+
+async function loadVerificationRequests(): Promise<VerificationRequestRecord[]> {
+  if (vrMemory) return vrMemory;
+  try {
+    const raw = await fs.readFile(VR_FILE, "utf8");
+    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ""));
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      vrMemory = parsed as VerificationRequestRecord[];
+      return vrMemory;
+    }
+  } catch {
+    // Not created yet or read-only FS: seed below.
+  }
+  vrMemory = await seedVerificationList();
+  await saveVerificationRequests(vrMemory);
+  return vrMemory;
+}
+
+async function saveVerificationRequests(list: VerificationRequestRecord[]) {
+  vrMemory = list;
+  try {
+    await fs.mkdir(path.dirname(VR_FILE), { recursive: true });
+    await fs.writeFile(VR_FILE, JSON.stringify(list, null, 2), "utf8");
+  } catch {
+    // Serverless read-only FS: keep in memory.
+  }
+}
+
+export async function listVerificationRequests(): Promise<VerificationRequest[]> {
+  const list = await loadVerificationRequests();
+  return list.map(stripVerification);
+}
+
+export async function createVerificationRequest(
+  data: VerificationInput & { username: string; email: string; passwordHash: string },
+): Promise<{ request?: VerificationRequest; error?: string }> {
+  const list = await loadVerificationRequests();
+  const existingUser = await findUserByUsername(data.username);
+  if (existingUser) {
+    return { error: "That username is already taken. Try another." };
+  }
+  if (list.some((r) => r.username === data.username && r.status === "pending")) {
+    return { error: "A verification request for this username is already under review." };
+  }
+  const req: VerificationRequestRecord = {
+    id: `vr-${randomUUID().slice(0, 8)}`,
+    username: data.username,
+    email: data.email,
+    artistName: data.artistName,
+    handle: data.handle,
+    specialization: data.specialization,
+    setup: data.setup,
+    city: data.city,
+    spotifyUrl: data.spotifyUrl,
+    spotifyListeners: data.spotifyListeners,
+    fee: data.fee,
+    localBuzz: data.localBuzz,
+    demoTitle: data.demoTitle,
+    bio: data.bio,
+    vibe: data.vibe,
+    interests: data.interests,
+    botReport: runBotVerification(data),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    reviewedAt: null,
+    passwordHash: data.passwordHash,
+  };
+  await saveVerificationRequests([req, ...list]);
+  return { request: stripVerification(req) };
+}
+
+export async function reviewVerificationRequest(
+  id: string,
+  action: "approve" | "reject",
+): Promise<{ request?: VerificationRequest; error?: string }> {
+  const list = await loadVerificationRequests();
+  const req = list.find((r) => r.id === id);
+  if (!req) return { error: "Verification request not found." };
+  const nextStatus: VerificationRequestStatus = action === "approve" ? "approved" : "rejected";
+  req.status = nextStatus;
+  req.reviewedAt = new Date().toISOString();
+
+  // Only create the real Creator account in Supabase when the Developer grants manual Green Light!
+  if (action === "approve") {
+    let user = await findUserByUsername(req.username);
+    if (!user) {
+      user = await createUser(req.username, req.passwordHash, "creator");
+    }
+    if (user) {
+      await upsertVerifiedArtist(user.id, {
+        id: user.creatorId ?? user.id,
+        name: req.artistName,
+        handle: req.handle,
+        specialization: req.specialization,
+        setup: req.setup,
+        city: req.city,
+        spotifyUrl: req.spotifyUrl,
+        spotifyListeners: req.spotifyListeners,
+        localBuzz: req.localBuzz,
+        demoTitle: req.demoTitle,
+        vibe: req.vibe,
+        interests: req.interests,
+        fee: req.fee,
+        bio: req.bio,
+        verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+      });
+    }
+  }
+
+  await saveVerificationRequests(list);
+  return { request: stripVerification(req) };
 }

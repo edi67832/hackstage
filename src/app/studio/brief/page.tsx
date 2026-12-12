@@ -5,6 +5,7 @@
 import { BriefDesk } from "@/components/BriefDesk";
 import { GroupShot } from "@/components/GroupShot";
 import { Figure, paperOf } from "@/components/Portrait";
+import { PublicAnnouncementBoard } from "@/components/PublicAnnouncementBoard";
 import { Shell } from "@/components/Shell";
 import { wrap } from "@/components/ui";
 import { CREATORS } from "@/data/creators";
@@ -47,6 +48,8 @@ export default function BriefPage() {
         </div>
         <GroupShot ids={CAST} className="mt-4 hidden md:flex lg:-mt-6" />
       </section>
+
+      <PublicAnnouncementBoard />
 
       {famous && fitting && (
         <section className={`${wrap} py-16 md:py-28`} aria-labelledby="why">

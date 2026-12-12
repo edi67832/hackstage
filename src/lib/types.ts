@@ -96,6 +96,7 @@ export type Campaign = {
 // ---------- Accounts ----------
 
 export type Role = "creator" | "business";
+export type DevView = "developer" | "creator" | "business";
 
 /** The signed-in user, as the browser sees it. Never carries the password hash. */
 export type SessionUser = {
@@ -106,6 +107,9 @@ export type SessionUser = {
   creatorId?: string;
   /** Creator accounts only: false until the profile form is filled in. */
   listed?: boolean;
+  /** Developer account only (regele / stn): enables mode switching. */
+  isDeveloper?: boolean;
+  devView?: DevView;
 };
 
 export type OfferStatus = "pending" | "accepted" | "declined" | "suggested";
@@ -273,6 +277,12 @@ export type EventItem = {
   scoutSlot?: ScoutSlot;
 };
 
+export type CartItem = {
+  eventId: string;
+  quantity: number;
+  priceEur: number;
+};
+
 export type TicketOrder = {
   id: string;
   eventId: string;
@@ -307,7 +317,7 @@ export type ScoutApplication = {
   submittedAt: string;
 };
 
-/** A brand sponsoring an emerging artist's opening act slot at a live concert. */
+/** A brand sponsoring an emerging creator's opening act slot at a live concert. */
 export type SlotSponsorship = {
   id: string;
   eventId: string;
@@ -320,7 +330,7 @@ export type SlotSponsorship = {
   createdAt: string;
 };
 
-/** An emerging artist competing for a concert's opening act slot (fan votes advise the organizer/scout). */
+/** An emerging creator competing for a concert's opening act slot (fan votes advise the organizer/scout). */
 export type OpenerNominee = {
   id: string;
   eventId: string;
@@ -330,4 +340,75 @@ export type OpenerNominee = {
   city: string;
   votes: number;
   fromStudio?: boolean;
+};
+
+export type PrivateInvite = {
+  creatorId: string;
+  message: string;
+  sentAt: string;
+};
+
+export type AnnouncementResponse = {
+  artistId: string;
+  artistName: string;
+  artistHandle: string;
+  message: string;
+  proposedFee: number;
+  sentAt: string;
+};
+
+export type PublicAnnouncement = {
+  id: string;
+  brief: Brief;
+  description: string;
+  postedBy: string;
+  postedAt: string;
+  privateInvites: PrivateInvite[];
+  artistResponses: AnnouncementResponse[];
+};
+
+export type VerificationRequestStatus = "pending" | "approved" | "rejected";
+
+export type BotCheckItem = {
+  label: string;
+  passed: boolean;
+  detail: string;
+};
+
+export type LinkTreeItem = {
+  label: string;
+  url: string;
+  platform: string;
+};
+
+export type BotReport = {
+  status: "green" | "flag";
+  score: number;
+  summary: string;
+  checks: BotCheckItem[];
+  linkTree: LinkTreeItem[];
+};
+
+/** Creator verification request shown in the Developer Review Queue (never carries passwordHash). */
+export type VerificationRequest = {
+  id: string;
+  username: string;
+  email: string;
+  artistName: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotifyUrl: string;
+  spotifyListeners: number;
+  fee: number;
+  localBuzz: string;
+  demoTitle: string;
+  bio: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  botReport: BotReport;
+  status: VerificationRequestStatus;
+  createdAt: string;
+  reviewedAt: string | null;
 };

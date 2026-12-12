@@ -7,13 +7,17 @@
 //   sessionStorage so a refresh mid-pitch doesn't lose unsent work.
 // - The language is remembered on the device (localStorage), whoever is signed in.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { SEED_ANNOUNCEMENTS } from "@/data/announcements";
 import { DEFAULT_LANG, type Lang } from "./i18n";
 import { useSession } from "./session";
 import type {
+  AnnouncementResponse,
   Brief,
   Campaign,
+  CartItem,
   MatchResult,
   OpenerNominee,
+  PublicAnnouncement,
   ScoutApplication,
   ScoutApplicationStatus,
   SlotSponsorship,
@@ -21,9 +25,28 @@ import type {
   VerifiedArtistProfile,
 } from "./types";
 
+export const DEV_PROFILE: VerifiedArtistProfile = {
+  id: "dev-regelestn",
+  name: "Regele STN",
+  handle: "@regelestn",
+  specialization: "Developer · Full Creator & Scout Access",
+  setup: "Solo",
+  city: "Bucharest",
+  spotifyUrl: "https://open.spotify.com/artist/regelestn",
+  spotifyListeners: 125000,
+  localBuzz: "CreatorMatch Developer Account — full access across Creator & Business views",
+  demoTitle: "Dev Session (Live)",
+  vibe: ["authentic", "energetic", "bold"],
+  interests: ["music", "pop", "festivals"],
+  fee: 500,
+  bio: "Developer account with full access to Creator and Business workflows.",
+  verifiedAt: "Developer Account",
+};
+
 type State = {
-  /** Set by /verify. Stored in Supabase for creator accounts, unlocking the Artist Studio. */
+  /** Set by /verify. Stored in Supabase for creator accounts. */
   verifiedProfile: VerifiedArtistProfile | null;
+  cart: CartItem[];
   tickets: TicketOrder[];
   /** Live total tickets sold per eventId across all users (from Supabase). */
   eventTicketCounts: Record<string, number>;
@@ -39,6 +62,8 @@ type State = {
   totalTickets: number;
   /** Keyed by eventId -> nomineeId voted for in this browser session */
   myVotes: Record<string, string>;
+  /** Public business announcements (shared across Business & Creator views). */
+  publicAnnouncements: PublicAnnouncement[];
   // The business draft: Brief -> Casting -> Campaign.
   briefText: string;
   brief: Brief | null;
@@ -49,6 +74,7 @@ type State = {
 
 const EMPTY: State = {
   verifiedProfile: null,
+  cart: [],
   tickets: [],
   eventTicketCounts: {},
   scoutApplications: {},
@@ -58,6 +84,7 @@ const EMPTY: State = {
   totalVotes: 0,
   totalTickets: 0,
   myVotes: {},
+  publicAnnouncements: SEED_ANNOUNCEMENTS,
   briefText: "",
   brief: null,
   matches: null,
@@ -82,8 +109,11 @@ type Store = State & {
   update: (patch: Partial<State>) => void;
   /** Clears the business draft only. */
   reset: () => void;
-  /** Clears everything tied to an account. Tickets bought before logging in can stay. */
+  /** Clears everything tied to an account. Cart and tickets from before logging in can stay. */
   clearAccount: (options?: { keepTickets?: boolean }) => void;
+  addToCart: (eventId: string, quantity: number, priceEur: number) => void;
+  removeFromCart: (eventId: string) => void;
+  checkoutCart: () => TicketOrder[];
   buyTickets: (eventId: string, quantity: number, priceEur: number) => Promise<TicketOrder>;
   completeVerification: (profile: VerifiedArtistProfile) => Promise<VerifiedArtistProfile>;
   saveScoutApplication: (app: ScoutApplication) => Promise<ScoutApplication>;
@@ -99,6 +129,9 @@ type Store = State & {
   cancelSponsorship: (eventId: string) => Promise<void>;
   voteOpener: (eventId: string, ticketId: string, nomineeId: string) => Promise<void>;
   refreshLive: () => Promise<void>;
+  publishAnnouncement: (brief: Brief, description: string, postedBy: string) => PublicAnnouncement;
+  sendPrivateInvite: (announcementId: string, creatorId: string, message: string) => void;
+  respondToAnnouncement: (announcementId: string, response: Omit<AnnouncementResponse, "sentAt">) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -250,11 +283,46 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         nomineesByEvent: s.nomineesByEvent,
         totalVotes: s.totalVotes,
         totalTickets: s.totalTickets,
+        publicAnnouncements: s.publicAnnouncements,
         tickets: keepTickets ? s.tickets : [],
+        cart: keepTickets ? s.cart : [],
         myVotes: keepTickets ? s.myVotes : {},
       })),
     [],
   );
+
+  const addToCart = useCallback((eventId: string, quantity: number, priceEur: number) => {
+    setState((s) => {
+      const existing = s.cart.find((item) => item.eventId === eventId);
+      const nextCart = existing
+        ? s.cart.map((item) =>
+            item.eventId === eventId ? { ...item, quantity: Math.min(10, item.quantity + quantity) } : item,
+          )
+        : [...s.cart, { eventId, quantity, priceEur }];
+      return { ...s, cart: nextCart };
+    });
+  }, []);
+
+  const removeFromCart = useCallback((eventId: string) => {
+    setState((s) => ({ ...s, cart: s.cart.filter((item) => item.eventId !== eventId) }));
+  }, []);
+
+  const checkoutCart = useCallback(() => {
+    let created: TicketOrder[] = [];
+    setState((s) => {
+      if (s.cart.length === 0) return s;
+      const dateStr = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      created = s.cart.map((item) => ({
+        id: `TKT-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+        eventId: item.eventId,
+        quantity: item.quantity,
+        totalEur: item.quantity * item.priceEur,
+        purchasedAt: dateStr,
+      }));
+      return { ...s, cart: [], tickets: [...created, ...s.tickets] };
+    });
+    return created;
+  }, []);
 
   const buyTickets = useCallback(async (eventId: string, quantity: number, _priceEur: number) => {
     void _priceEur;
@@ -374,6 +442,56 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const publishAnnouncement = useCallback((brief: Brief, description: string, postedBy: string) => {
+    const ann: PublicAnnouncement = {
+      id: `ann-${Math.random().toString(36).slice(2, 8)}`,
+      brief,
+      description: description.trim() || brief.summary,
+      postedBy,
+      postedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+      privateInvites: [],
+      artistResponses: [],
+    };
+    setState((s) => ({
+      ...s,
+      publicAnnouncements: [ann, ...s.publicAnnouncements],
+    }));
+    return ann;
+  }, []);
+
+  const sendPrivateInvite = useCallback((announcementId: string, creatorId: string, message: string) => {
+    const sentAt = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    setState((s) => ({
+      ...s,
+      publicAnnouncements: s.publicAnnouncements.map((ann) => {
+        if (ann.id !== announcementId) return ann;
+        const others = ann.privateInvites.filter((i) => i.creatorId !== creatorId);
+        return {
+          ...ann,
+          privateInvites: [...others, { creatorId, message: message.trim(), sentAt }],
+        };
+      }),
+    }));
+  }, []);
+
+  const respondToAnnouncement = useCallback(
+    (announcementId: string, response: Omit<AnnouncementResponse, "sentAt">) => {
+      const sentAt = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+      setState((s) => ({
+        ...s,
+        publicAnnouncements: s.publicAnnouncements.map((ann) => {
+          if (ann.id !== announcementId) return ann;
+          const others = ann.artistResponses.filter((r) => r.artistId !== response.artistId);
+          return {
+            ...ann,
+            artistResponses: [{ ...response, sentAt }, ...others],
+          };
+        }),
+      }));
+    },
+    [],
+  );
+
   const value = useMemo(
     () => ({
       ...state,
@@ -383,6 +501,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       update,
       reset,
       clearAccount,
+      addToCart,
+      removeFromCart,
+      checkoutCart,
       buyTickets,
       completeVerification,
       saveScoutApplication,
@@ -391,6 +512,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cancelSponsorship,
       voteOpener,
       refreshLive,
+      publishAnnouncement,
+      sendPrivateInvite,
+      respondToAnnouncement,
     }),
     [
       state,
@@ -400,6 +524,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       update,
       reset,
       clearAccount,
+      addToCart,
+      removeFromCart,
+      checkoutCart,
       buyTickets,
       completeVerification,
       saveScoutApplication,
@@ -408,6 +535,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       cancelSponsorship,
       voteOpener,
       refreshLive,
+      publishAnnouncement,
+      sendPrivateInvite,
+      respondToAnnouncement,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

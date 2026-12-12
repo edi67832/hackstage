@@ -149,7 +149,7 @@ const META: Record<string, ArtistMeta> = {
     reviewCount: 22,
     localBuzz: "Styles Bucharest pop acts for headline nights and press shoots",
     reviews: [
-      { id: "r14", author: "Bianca N.", role: "Collaborating artist", rating: 5, text: "Built my entire tour wardrobe in two days without breaking the budget.", date: "Oct 2026" },
+      { id: "r14", author: "Bianca N.", role: "Collaborating creator", rating: 5, text: "Built my entire tour wardrobe in two days without breaking the budget.", date: "Oct 2026" },
     ],
   },
   "ana-gheorghe": {
