@@ -95,7 +95,7 @@ To see the phone layout, open http://localhost:3000/preview. It shows any page i
 
 ### Turn on the AI (optional)
 
-Without a key, the app uses built-in texts, so a demo never depends on wifi. For AI writing, copy the example file and add an Anthropic API key to it:
+Without a key, the app uses built-in texts, so a demo never depends on wifi. For AI writing, copy the example file and add an `OPENAI_API_KEY` (uses `gpt-4o-mini`) or `ANTHROPIC_API_KEY` to it:
 
 ```bash
 cp .env.example .env.local

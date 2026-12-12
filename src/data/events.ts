@@ -22,6 +22,7 @@ export const EVENTS: EventItem[] = [
     description:
       "Late-night electronic showcase in the heart of Bucharest. Custom analog sound system, live visuals, and one open warm-up slot scouted from verified emerging artists.",
     scoutSlot: {
+      slotMode: "sponsored",
       scoutName: "Andrei Vasile",
       scoutTeam: "David Radu's Touring Team",
       scoutEmail: "andrei.vasile@creatormatch.demo",
@@ -58,6 +59,7 @@ export const EVENTS: EventItem[] = [
     description:
       "An intimate winter concert celebrating songwriter-driven pop and guitar arrangements. Bianca's scout is actively interviewing a verified emerging artist to open the night.",
     scoutSlot: {
+      slotMode: "voting",
       scoutName: "Elena Muresan",
       scoutTeam: "Bianca Neagu Management",
       scoutEmail: "elena.muresan@creatormatch.demo",
@@ -94,6 +96,7 @@ export const EVENTS: EventItem[] = [
     description:
       "High-energy hip-hop headline show with live drums and guest verses. Vlad's scout always reserves one main-stage opening slot for a hungry new artist from the underground.",
     scoutSlot: {
+      slotMode: "sponsored",
       scoutName: "Radu Petrescu",
       scoutTeam: "Valul Nou / Vlad Munteanu Camp",
       scoutEmail: "radu.petrescu@creatormatch.demo",
@@ -130,6 +133,7 @@ export const EVENTS: EventItem[] = [
     description:
       "Music, live choreography, and visual storytelling under one roof in Cluj-Napoca. Looking for a verified Cluj or touring emerging act to open the main room.",
     scoutSlot: {
+      slotMode: "voting",
       scoutName: "Sorina Popa",
       scoutTeam: "Form Stage Scouts",
       scoutEmail: "sorina.popa@creatormatch.demo",

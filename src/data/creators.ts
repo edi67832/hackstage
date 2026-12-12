@@ -59,7 +59,7 @@ export const CREATORS: Creator[] = [
     id: "vlad-munteanu",
     name: "Vlad Munteanu",
     handle: "@vlad.mtn",
-    niche: "Hip-hop artist",
+    niche: "Hip-hop creator",
     city: "Constanța",
     country: "Romania",
     platforms: ["tiktok", "instagram", "youtube"],

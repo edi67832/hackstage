@@ -32,14 +32,14 @@ export default function StudioRequestsPage() {
     return (
       <Shell current="requests" role="creator">
         <div className={`${wrap} py-16 text-center`}>
-          <h1 className="display text-4xl">Messages &amp; Requests are for verified artists</h1>
-          <p className="mt-3 text-soft">Verify your artist profile first to send and track scout interview requests.</p>
+          <h1 className="display text-4xl">Messages &amp; Requests are for verified creators</h1>
+          <p className="mt-3 text-soft">Verify your creator profile first to send and track scout interview requests.</p>
           <div className="mt-6 flex justify-center gap-3">
             <Link href="/verify" className={button.primary}>
               Get verified
             </Link>
-            <Link href="/" className={button.quiet}>
-              Back to Events
+            <Link href="/dashboard" className={button.quiet}>
+              Back to Dashboard
             </Link>
           </div>
         </div>
@@ -52,15 +52,15 @@ export default function StudioRequestsPage() {
       <div className={`${wrap} py-10 md:py-14`}>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <VerifiedBadge label="Artist Inbox" />
+            <VerifiedBadge label="Creator Inbox" />
             <h1 className="display mt-3 text-[clamp(2.8rem,5.5vw,4.6rem)]">Messages &amp; Requests</h1>
             <p className="mt-2 max-w-[58ch] text-soft">
               Every in-person interview pitch you&apos;ve sent to headliners&apos; scouts. Use their email or phone to
               plan a quick Zoom and schedule the physical audition.
             </p>
           </div>
-          <Link href="/studio" className={button.quiet}>
-            Browse open slots
+          <Link href="/creators" className={button.quiet}>
+            Browse creators &amp; scouts
           </Link>
         </div>
 
@@ -68,10 +68,10 @@ export default function StudioRequestsPage() {
           <div className="mt-10 rounded-2xl border border-dashed border-line bg-floor/50 p-10 text-center">
             <p className="text-lg font-bold">No interview requests sent yet</p>
             <p className="mt-2 text-sm text-soft">
-              Pick an open concert slot in Artist Studio and send your first pitch with your verified artist profile.
+              Pick a verified creator and send your first pitch with your verified creator profile.
             </p>
-            <Link href="/studio" className={`${button.primary} mt-6`}>
-              Explore open concert slots
+            <Link href="/creators" className={`${button.primary} mt-6`}>
+              Browse creators &amp; scouts
             </Link>
           </div>
         ) : (
@@ -116,7 +116,7 @@ export default function StudioRequestsPage() {
 
                       {app.attachedProfile && (
                         <div className="rounded-xl border border-line p-4 text-xs">
-                          <p className="font-bold text-ink">Attached public artist card</p>
+                          <p className="font-bold text-ink">Attached public creator card</p>
                           <p className="mt-1 text-soft">
                             <strong>{app.attachedProfile.name}</strong> ({app.attachedProfile.handle}) ·{" "}
                             {app.attachedProfile.specialization} · {app.attachedProfile.setup} ·{" "}
@@ -165,9 +165,6 @@ export default function StudioRequestsPage() {
                             {ev.title}.
                           </p>
                           <div className="mt-2 flex flex-wrap gap-4 text-xs">
-                            <Link href="/" className={textLink}>
-                              View on Events page →
-                            </Link>
                             <button
                               type="button"
                               onClick={() => store.respondToScoutOffer(ev.id, "requested")}

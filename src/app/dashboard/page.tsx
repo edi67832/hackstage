@@ -10,8 +10,10 @@ import { useEffect, useState } from "react";
 import { MonthBars } from "@/components/MonthBars";
 import { Shell } from "@/components/Shell";
 import { Thumb, button, textLink, wrap } from "@/components/ui";
+import { getEvent } from "@/data/events";
 import { compact, euro, euroCompact, monthName } from "@/lib/format";
 import { getJson, useSession } from "@/lib/session";
+import { useStore } from "@/lib/store";
 import type { BusinessStats, CreatorStats, PartnerMonth } from "@/lib/types";
 
 type Stats = BusinessStats | CreatorStats;
@@ -89,6 +91,9 @@ export default function DashboardPage() {
 type ViewProps<S> = { stats: S; selected: string[]; single: boolean; onSelect: (m: string) => void };
 
 function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessStats>) {
+  const { user } = useSession();
+  const store = useStore();
+  const mySponsorships = Object.values(store.sponsorships).filter((s) => s.businessId === user?.id);
   const sum = (k: "spent" | "revenue" | "views") => stats.months.filter((m) => selected.includes(m.month)).reduce((s, m) => s + m[k], 0);
   const prev = previous(stats.months, selected, single);
   const creators = stats.creators
@@ -154,6 +159,69 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
               cells: [String(c.t.offers), String(c.t.posted), euro(c.t.money), c.t.views.toLocaleString("en-GB"), LATEST[c.lastStatus]],
             }))}
           />
+        )}
+      </section>
+
+      <section aria-labelledby="sponsorships" className="mt-12">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h2 id="sponsorships" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
+            Sponsored opening slots
+          </h2>
+          <Link href="/events" className={button.quiet}>
+            Browse live concerts
+          </Link>
+        </div>
+        {mySponsorships.length === 0 ? (
+          <Empty
+            text="Cover an emerging artist's opening fee at a Bucharest or Cluj concert in exchange for soundcheck content."
+            action={
+              <Link href="/events" className={textLink}>
+                Sponsor an opening slot →
+              </Link>
+            }
+          />
+        ) : (
+          <ul className="mt-5 grid gap-4 md:grid-cols-2">
+            {mySponsorships.map((sp) => {
+              const ev = getEvent(sp.eventId);
+              return (
+                <li key={sp.id} className="rounded-xl border border-line bg-wall p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold uppercase tracking-wide text-soft">
+                        {ev ? `${ev.date} · ${ev.venue}, ${ev.city}` : sp.eventId}
+                      </p>
+                      <p className="mt-1 text-lg font-bold">{ev?.title ?? sp.eventId}</p>
+                      <p className="text-sm text-soft">
+                        {sp.brandName} · {sp.product}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-key px-3 py-1 text-sm font-bold tabular-nums text-ink">
+                      {euro(sp.amountEur)}
+                    </span>
+                  </div>
+                  <p className="mt-3 text-sm text-soft">{sp.deliverable}</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs">
+                    {sp.perkCode ? (
+                      <span>
+                        Fan perk code:{" "}
+                        <strong className="rounded bg-ink px-2 py-0.5 font-mono text-white">{sp.perkCode}</strong>
+                      </span>
+                    ) : (
+                      <span className="text-soft">Artist fee guaranteed</span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => store.cancelSponsorship(sp.eventId).catch(() => {})}
+                      className="font-semibold text-soft underline decoration-soft/40 underline-offset-2 hover:text-alert"
+                    >
+                      Withdraw
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </>

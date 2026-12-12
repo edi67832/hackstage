@@ -8,6 +8,7 @@ import type {
   Creator,
   Offer,
   OfferStatus,
+  OpenerNominee,
   Platform,
   Post,
   Role,
@@ -15,10 +16,14 @@ import type {
   ScoutApplicationStatus,
   SentCampaign,
   SentOffer,
+  SlotSponsorship,
   TicketOrder,
+  VerificationRequest,
+  VerificationRequestStatus,
   VerifiedArtistProfile,
 } from "@/lib/types";
 import type { Interest, Vibe } from "@/lib/vocab";
+import { runBotVerification, type VerificationInput } from "./bot-verify";
 import { DEMO_BUSINESSES, buildHistory } from "./history";
 import { hashPassword } from "./password";
 import { getSupabaseAdmin } from "./supabase";
@@ -37,8 +42,9 @@ export type CreatorRecord = Creator & { userId: string | null; listed: boolean }
 
 type SessionRecord = { tokenHash: string; userId: string; expiresAt: string };
 
-const DB_VERSION = 3;
+export type VerificationRequestRecord = VerificationRequest & { passwordHash: string };
 
+const DB_VERSION = 3;
 /** Every seeded creator signs in with firstname.lastname and this password. */
 export const SEED_CREATOR_PASSWORD = "creator123";
 /** A ready-made business account for testing. */
@@ -156,6 +162,18 @@ type ScoutApplicationRow = {
   status: ScoutApplicationStatus;
   counter_note: string | null;
   submitted_at: string;
+};
+
+type SlotSponsorshipRow = {
+  id: string;
+  event_id: string;
+  business_id: string;
+  brand_name: string;
+  product: string;
+  amount_eur: number;
+  deliverable: string;
+  perk_code: string;
+  created_at: string;
 };
 
 function toUser(row: UserRow): UserRecord {
@@ -280,6 +298,20 @@ function toScoutApplication(row: ScoutApplicationRow): ScoutApplication {
   };
   if (row.counter_note) out.counterNote = row.counter_note;
   return out;
+}
+
+function toSlotSponsorship(row: SlotSponsorshipRow): SlotSponsorship {
+  return {
+    id: row.id,
+    eventId: row.event_id,
+    businessId: row.business_id,
+    brandName: row.brand_name,
+    product: row.product,
+    amountEur: row.amount_eur,
+    deliverable: row.deliverable,
+    perkCode: row.perk_code,
+    createdAt: row.created_at,
+  };
 }
 
 function assertOk<T>(res: { data: T; error: { message: string } | null }, context: string): T {
@@ -1079,4 +1111,379 @@ export async function listAcceptedOpeningActs(): Promise<
     }
   }
   return out;
+}
+
+// ---------- Concert opening-slot sponsorships ----------
+
+export async function listSlotSponsorships(): Promise<SlotSponsorship[]> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb.from("slot_sponsorships").select("*").order("created_at", { ascending: false }),
+      "listSlotSponsorships",
+    ) ?? [];
+  return (rows as SlotSponsorshipRow[]).map(toSlotSponsorship);
+}
+
+export async function upsertSlotSponsorship(
+  input: Omit<SlotSponsorship, "id" | "createdAt">,
+): Promise<SlotSponsorship | "taken"> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const existing = assertOk(
+    await sb.from("slot_sponsorships").select("business_id").eq("event_id", input.eventId).maybeSingle(),
+    "upsertSlotSponsorship_check",
+  );
+  if (existing && (existing as { business_id: string }).business_id !== input.businessId) {
+    return "taken";
+  }
+
+  const row = assertOk(
+    await sb
+      .from("slot_sponsorships")
+      .upsert(
+        {
+          event_id: input.eventId,
+          business_id: input.businessId,
+          brand_name: input.brandName,
+          product: input.product,
+          amount_eur: input.amountEur,
+          deliverable: input.deliverable,
+          perk_code: input.perkCode,
+        },
+        { onConflict: "event_id" },
+      )
+      .select("*")
+      .single(),
+    "upsertSlotSponsorship",
+  );
+  return toSlotSponsorship(row as SlotSponsorshipRow);
+}
+
+export async function deleteSlotSponsorship(eventId: string, businessId: string): Promise<boolean> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb
+        .from("slot_sponsorships")
+        .delete()
+        .eq("event_id", eventId)
+        .eq("business_id", businessId)
+        .select("id"),
+      "deleteSlotSponsorship",
+    ) ?? [];
+  return rows.length > 0;
+}
+
+// ---------- Ticket-backed "Vote Your Opener" (fan signal for organizer/scout) ----------
+
+export async function listStudioNomineesByEvent(): Promise<Record<string, Omit<OpenerNominee, "votes">[]>> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb.from("scout_applications").select("user_id, event_id, attached_profile, status").neq("status", "declined"),
+      "listStudioNomineesByEvent",
+    ) ?? [];
+
+  const out: Record<string, Omit<OpenerNominee, "votes">[]> = {};
+  for (const r of rows as {
+    user_id: string;
+    event_id: string;
+    attached_profile: ScoutApplication["attachedProfile"];
+  }[]) {
+    const list = (out[r.event_id] ??= []);
+    const id = `studio-${r.user_id}`;
+    if (!list.some((x) => x.id === id)) {
+      list.push({
+        id,
+        eventId: r.event_id,
+        name: r.attached_profile.name,
+        handle: r.attached_profile.handle,
+        specialization: r.attached_profile.specialization,
+        city: r.attached_profile.city,
+        fromStudio: true,
+      });
+    }
+  }
+  return out;
+}
+
+export async function getOpenerVoteCounts(): Promise<{
+  byEventAndNominee: Record<string, Record<string, number>>;
+  totalVotes: number;
+}> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows = assertOk(await sb.from("opener_votes").select("event_id, nominee_id"), "getOpenerVoteCounts") ?? [];
+  const byEventAndNominee: Record<string, Record<string, number>> = {};
+  let totalVotes = 0;
+  for (const r of rows as { event_id: string; nominee_id: string }[]) {
+    const map = (byEventAndNominee[r.event_id] ??= {});
+    map[r.nominee_id] = (map[r.nominee_id] ?? 0) + 1;
+    totalVotes += 1;
+  }
+  return { byEventAndNominee, totalVotes };
+}
+
+export async function castOpenerVote(input: {
+  eventId: string;
+  ticketId: string;
+  nomineeId: string;
+  nomineeName: string;
+}): Promise<{ ok: true } | { error: string; status: number }> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+
+  const ticket = assertOk(
+    await sb.from("ticket_orders").select("id, event_id").eq("id", input.ticketId).maybeSingle(),
+    "castOpenerVote_verifyTicket",
+  );
+  if (!ticket) {
+    return { error: "Ticket code not found. Buy a ticket for this show first.", status: 403 };
+  }
+  if ((ticket as { event_id: string }).event_id !== input.eventId) {
+    return { error: "That ticket belongs to a different concert.", status: 403 };
+  }
+
+  assertOk(
+    await sb.from("opener_votes").upsert(
+      {
+        event_id: input.eventId,
+        ticket_id: input.ticketId,
+        nominee_id: input.nomineeId,
+        nominee_name: input.nomineeName,
+      },
+      { onConflict: "ticket_id" },
+    ),
+    "castOpenerVote_upsert",
+  );
+
+  return { ok: true };
+}
+
+// ---------- Creator Verification Requests (AI Pre-Check + Developer Manual Approval) ----------
+
+type VerificationRequestRow = {
+  id: string;
+  username: string;
+  email: string;
+  password_hash: string;
+  artist_name: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotify_url: string;
+  spotify_listeners: number;
+  fee: number;
+  local_buzz: string;
+  demo_title: string;
+  bio: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  bot_report: VerificationRequest["botReport"];
+  status: VerificationRequestStatus;
+  created_at: string;
+  reviewed_at: string | null;
+};
+
+/** Leaves the password hash behind: this is what the API sends to the browser. */
+function toVerificationRequest(row: VerificationRequestRow): VerificationRequest {
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    artistName: row.artist_name,
+    handle: row.handle,
+    specialization: row.specialization,
+    setup: row.setup,
+    city: row.city,
+    spotifyUrl: row.spotify_url,
+    spotifyListeners: row.spotify_listeners,
+    fee: row.fee,
+    localBuzz: row.local_buzz,
+    demoTitle: row.demo_title,
+    bio: row.bio,
+    vibe: row.vibe,
+    interests: row.interests,
+    botReport: row.bot_report,
+    status: row.status,
+    createdAt: row.created_at,
+    reviewedAt: row.reviewed_at,
+  };
+}
+
+function toVerificationRow(r: VerificationRequestRecord): VerificationRequestRow {
+  return {
+    id: r.id,
+    username: r.username,
+    email: r.email,
+    password_hash: r.passwordHash,
+    artist_name: r.artistName,
+    handle: r.handle,
+    specialization: r.specialization,
+    setup: r.setup,
+    city: r.city,
+    spotify_url: r.spotifyUrl,
+    spotify_listeners: r.spotifyListeners,
+    fee: r.fee,
+    local_buzz: r.localBuzz,
+    demo_title: r.demoTitle,
+    bio: r.bio,
+    vibe: r.vibe,
+    interests: r.interests,
+    bot_report: r.botReport,
+    status: r.status,
+    created_at: r.createdAt,
+    reviewed_at: r.reviewedAt,
+  };
+}
+
+/** One example request, so the review queue is never empty in a demo. */
+async function exampleVerificationRequest(): Promise<VerificationRequestRecord> {
+  const hash = await hashPassword(SEED_CREATOR_PASSWORD);
+  const s1: VerificationInput = {
+    artistName: "Selly & Global Records",
+    handle: "@selly.global",
+    specialization: "Pop & hip-hop stage production, viral music collabs",
+    setup: "4-piece band",
+    city: "Bucharest",
+    spotifyUrl: "https://open.spotify.com/artist/selly-global-records",
+    spotifyListeners: 94000,
+    fee: 1200,
+    localBuzz: "Headline student festivals & major Romanian YouTube music releases",
+    demoTitle: "Bucharest Nights (Live Studio Cut)",
+    bio: "High-energy live pop & rap collective bringing massive Gen-Z turnout.",
+    vibe: ["energetic", "bold", "authentic"],
+    interests: ["music", "pop", "hiphop", "festivals"],
+  };
+  return {
+    id: "vr-seed-selly",
+    username: "selly.global",
+    email: "booking@sellyglobal.demo",
+    ...s1,
+    botReport: runBotVerification(s1),
+    status: "pending",
+    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    reviewedAt: null,
+    passwordHash: hash,
+  };
+}
+
+export async function listVerificationRequests(): Promise<VerificationRequest[]> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const load = async () =>
+    (assertOk(
+      await sb.from("verification_requests").select("*").order("created_at", { ascending: false }),
+      "listVerificationRequests",
+    ) ?? []) as VerificationRequestRow[];
+
+  let rows = await load();
+  if (rows.length === 0) {
+    assertOk(
+      await sb
+        .from("verification_requests")
+        .upsert(toVerificationRow(await exampleVerificationRequest()), { onConflict: "id", ignoreDuplicates: true }),
+      "listVerificationRequests_example",
+    );
+    rows = await load();
+  }
+  return rows.map(toVerificationRequest);
+}
+
+export async function createVerificationRequest(
+  data: VerificationInput & { username: string; email: string; passwordHash: string },
+): Promise<{ request?: VerificationRequest; error?: string }> {
+  const existingUser = await findUserByUsername(data.username);
+  if (existingUser) {
+    return { error: "That username is already taken. Try another." };
+  }
+  const req: VerificationRequestRecord = {
+    id: `vr-${randomUUID().slice(0, 8)}`,
+    username: data.username,
+    email: data.email,
+    artistName: data.artistName,
+    handle: data.handle,
+    specialization: data.specialization,
+    setup: data.setup,
+    city: data.city,
+    spotifyUrl: data.spotifyUrl,
+    spotifyListeners: data.spotifyListeners,
+    fee: data.fee,
+    localBuzz: data.localBuzz,
+    demoTitle: data.demoTitle,
+    bio: data.bio,
+    vibe: data.vibe,
+    interests: data.interests,
+    botReport: runBotVerification(data),
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    reviewedAt: null,
+    passwordHash: data.passwordHash,
+  };
+  const { error } = await getSupabaseAdmin().from("verification_requests").insert(toVerificationRow(req));
+  // The database allows only one pending request per username.
+  if (error?.code === "23505") {
+    return { error: "A verification request for this username is already under review." };
+  }
+  if (error) throw new Error(`[supabase:createVerificationRequest] ${error.message}`);
+  const { passwordHash: _hash, ...request } = req;
+  void _hash;
+  return { request };
+}
+
+export async function reviewVerificationRequest(
+  id: string,
+  action: "approve" | "reject",
+): Promise<{ request?: VerificationRequest; error?: string }> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const req = assertOk(
+    await sb.from("verification_requests").select("*").eq("id", id).maybeSingle(),
+    "reviewVerificationRequest",
+  ) as VerificationRequestRow | null;
+  if (!req) return { error: "Verification request not found." };
+  if (req.status !== "pending") return { error: `This request was already ${req.status}.` };
+
+  // Only create the real Creator account in Supabase when the Developer grants manual Green Light!
+  if (action === "approve") {
+    const user =
+      (await createUser(req.username, req.password_hash, "creator")) ?? (await findUserByUsername(req.username));
+    // Same hash means an earlier approval stopped halfway. Otherwise the username belongs to someone else.
+    if (!user || user.passwordHash !== req.password_hash) {
+      return { error: "Someone else has taken this username since. Reject the request and ask them to pick another." };
+    }
+    await upsertVerifiedArtist(user.id, {
+      id: user.creatorId ?? user.id,
+      name: req.artist_name,
+      handle: req.handle,
+      specialization: req.specialization,
+      setup: req.setup,
+      city: req.city,
+      spotifyUrl: req.spotify_url,
+      spotifyListeners: req.spotify_listeners,
+      localBuzz: req.local_buzz,
+      demoTitle: req.demo_title,
+      vibe: req.vibe,
+      interests: req.interests,
+      fee: req.fee,
+      bio: req.bio,
+      verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+    });
+  }
+
+  const row = assertOk(
+    await sb
+      .from("verification_requests")
+      .update({ status: action === "approve" ? "approved" : "rejected", reviewed_at: new Date().toISOString() })
+      .eq("id", id)
+      .select("*")
+      .single(),
+    "reviewVerificationRequest_save",
+  );
+  return { request: toVerificationRequest(row as VerificationRequestRow) };
 }

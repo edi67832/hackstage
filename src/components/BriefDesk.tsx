@@ -1,10 +1,10 @@
 "use client";
 
 // The brief form. The brand writes in its own words, then checks what we understood.
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { euro } from "@/lib/format";
 import { DEMO_BRIEF, INTEREST_LABEL, VIBE_LABEL, countryLabel, t } from "@/lib/i18n";
+import { useSession } from "@/lib/session";
 import { CLEAR_RESULTS, post, useStore } from "@/lib/store";
 import type { Brief } from "@/lib/types";
 import { INTERESTS, PLATFORMS, PLATFORM_LABEL, VIBES } from "@/lib/vocab";
@@ -88,13 +88,25 @@ export function BriefDesk() {
   );
 }
 
-/** What we understood, ready to correct. Any change clears old results. */
+/** What we understood, ready to correct and publish as a public announcement. */
 function CallSheet({ brief, onRewrite }: { brief: Brief; onRewrite: () => void }) {
   const store = useStore();
-  const router = useRouter();
+  const { user } = useSession();
   const { lang } = store;
   const copy = t(lang).brief;
-  const edit = (patch: Partial<Brief>) => store.update({ ...CLEAR_RESULTS, brief: { ...brief, ...patch } });
+  const [published, setPublished] = useState(false);
+  const edit = (patch: Partial<Brief>) => {
+    setPublished(false);
+    store.update({ ...CLEAR_RESULTS, brief: { ...brief, ...patch } });
+  };
+
+  function handlePublish() {
+    store.publishAnnouncement(brief, store.briefText || brief.summary, user?.username ?? brief.brand);
+    setPublished(true);
+    requestAnimationFrame(() => {
+      document.getElementById("public-announcements")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
 
   const [from, to] = brief.audienceAge;
   const problem = brief.budget < 100 ? copy.minBudgetError : from >= to ? copy.ageOrderError : "";
@@ -211,8 +223,8 @@ function CallSheet({ brief, onRewrite }: { brief: Brief; onRewrite: () => void }
       </p>
 
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <button className={`${button.primary} max-md:w-full`} disabled={Boolean(problem)} onClick={() => router.push("/casting")}>
-          {copy.seeCasting}
+        <button className={`${button.primary} max-md:w-full`} disabled={Boolean(problem)} onClick={handlePublish}>
+          {published ? "Published publicly ✓" : "Publish public announcement"}
         </button>
         <button className={`${textLink} min-h-11 text-sm max-md:mx-auto`} onClick={onRewrite}>
           {copy.rewrite}

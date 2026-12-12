@@ -139,6 +139,56 @@ create table if not exists public.scout_applications (
 create index if not exists scout_applications_user_idx on public.scout_applications(user_id, created_at desc);
 create index if not exists scout_applications_event_status_idx on public.scout_applications(event_id, status);
 
+create table if not exists public.slot_sponsorships (
+  id uuid primary key default gen_random_uuid(),
+  event_id text unique not null,
+  business_id uuid not null references public.users(id) on delete cascade,
+  brand_name text not null,
+  product text not null,
+  amount_eur integer not null check (amount_eur > 0),
+  deliverable text not null,
+  perk_code text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists slot_sponsorships_business_idx on public.slot_sponsorships(business_id, created_at desc);
+
+create table if not exists public.opener_votes (
+  id uuid primary key default gen_random_uuid(),
+  event_id text not null,
+  ticket_id text unique not null references public.ticket_orders(id) on delete cascade,
+  nominee_id text not null,
+  nominee_name text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists opener_votes_event_nominee_idx on public.opener_votes(event_id, nominee_id);
+
+create table if not exists public.verification_requests (
+  id text primary key,
+  username text not null,
+  email text not null,
+  password_hash text not null,
+  artist_name text not null,
+  handle text not null,
+  specialization text not null,
+  setup text not null,
+  city text not null,
+  spotify_url text not null,
+  spotify_listeners integer not null default 0,
+  fee integer not null default 400,
+  local_buzz text not null,
+  demo_title text not null,
+  bio text not null default '',
+  vibe jsonb not null default '[]'::jsonb,
+  interests jsonb not null default '[]'::jsonb,
+  bot_report jsonb not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+-- One pending request per username.
+create unique index if not exists verification_requests_pending_username_idx
+  on public.verification_requests(username) where status = 'pending';
+
 -- Enable Row Level Security on all tables.
 alter table public.app_meta enable row level security;
 alter table public.users enable row level security;
@@ -150,3 +200,6 @@ alter table public.brief_submissions enable row level security;
 alter table public.ticket_orders enable row level security;
 alter table public.verified_artists enable row level security;
 alter table public.scout_applications enable row level security;
+alter table public.slot_sponsorships enable row level security;
+alter table public.opener_votes enable row level security;
+alter table public.verification_requests enable row level security;
