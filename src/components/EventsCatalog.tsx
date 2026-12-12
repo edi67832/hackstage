@@ -10,8 +10,9 @@ import { EVENTS } from "@/data/events";
 import { euro } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
-import type { Creator, EventItem, SlotSponsorship } from "@/lib/types";
+import type { Creator, EventItem, OpenerNominee, SlotSponsorship, TicketOrder } from "@/lib/types";
 import { ArtistProfileSheet } from "./ArtistProfileSheet";
+import { LiveStageQrModal } from "./LiveStageQrModal";
 import { Figure } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button, textLink, wrap } from "./ui";
 
@@ -24,6 +25,9 @@ export function EventsCatalog() {
   const [genre, setGenre] = useState<string>("All genres");
   const [ticketEvent, setTicketEvent] = useState<EventItem | null>(null);
   const [sponsorEvent, setSponsorEvent] = useState<EventItem | null>(null);
+  const [showLiveQr, setShowLiveQr] = useState(false);
+  const [votingKey, setVotingKey] = useState<string | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
   const [profileCreator, setProfileCreator] = useState<Creator | null>(null);
 
   const genres = ["All genres", ...Array.from(new Set(EVENTS.map((e) => e.genre)))];
@@ -43,7 +47,7 @@ export function EventsCatalog() {
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by city">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by city">
           {CITIES.map((c) => (
             <button
               key={c}
@@ -56,6 +60,14 @@ export function EventsCatalog() {
               {c}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setShowLiveQr(true)}
+            className="inline-flex items-center gap-1.5 rounded-full bg-key px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-ink hover:text-white"
+          >
+            <span className="size-2 animate-pulse rounded-full bg-current" aria-hidden="true" />
+            Live Stage QR
+          </button>
         </div>
       </div>
 
@@ -81,8 +93,12 @@ export function EventsCatalog() {
           const headlinerMeta = headliner ? getArtistMeta(headliner) : null;
           const baseOpeners = ev.openingActIds.flatMap((id) => getCreator(id) ?? []);
           const acceptedOpeners = store.acceptedOpeningActs[ev.id] ?? [];
-          const sponsor = store.sponsorships[ev.id];
+          const sponsor = ev.scoutSlot?.slotMode === "sponsored" ? store.sponsorships[ev.id] : undefined;
           const isMySponsorship = Boolean(sponsor && user?.role === "business" && sponsor.businessId === user.id);
+          const nominees = ev.scoutSlot?.slotMode === "voting" ? (store.nomineesByEvent[ev.id] ?? []) : [];
+          const eventVotesTotal = nominees.reduce((sum, n) => sum + n.votes, 0);
+          const myTicket = store.tickets.find((t) => t.eventId === ev.id);
+          const myVoteId = store.myVotes[ev.id];
           const boughtCount = store.eventTicketCounts[ev.id] ?? 0;
 
           return (
@@ -189,60 +205,133 @@ export function EventsCatalog() {
                       ) : null}
                     </div>
 
-                    {sponsor ? (
-                      <div className="rounded-lg bg-key/35 px-3 py-2 text-ink">
-                        <div className="flex flex-wrap items-center justify-between gap-1">
-                          <span className="font-bold">Opening slot funded by {sponsor.brandName}</span>
-                          <span className="font-bold tabular-nums text-key-deep">
-                            {euro(sponsor.amountEur)} covered
+                    {ev.scoutSlot.slotMode === "sponsored" &&
+                      (sponsor ? (
+                        <div className="rounded-lg bg-key/35 px-3 py-2 text-ink">
+                          <div className="flex flex-wrap items-center justify-between gap-1">
+                            <span className="font-bold">Opening slot funded by {sponsor.brandName}</span>
+                            <span className="font-bold tabular-nums text-key-deep">
+                              {euro(sponsor.amountEur)} covered
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-ink/80">{sponsor.deliverable}</p>
+                          {sponsor.perkCode && (
+                            <p className="mt-1 font-semibold">
+                              Ticket-holder perk:{" "}
+                              <span className="rounded bg-ink px-1.5 py-0.5 font-mono text-[11px] text-white">
+                                {sponsor.perkCode}
+                              </span>{" "}
+                              <span className="font-normal text-ink/75">({sponsor.product})</span>
+                            </p>
+                          )}
+                          {isMySponsorship && (
+                            <div className="mt-1.5 flex gap-3 border-t border-ink/15 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setSponsorEvent(ev)}
+                                className={`${textLink} text-xs`}
+                              >
+                                Edit sponsorship
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => store.cancelSponsorship(ev.id).catch(() => {})}
+                                className="text-xs font-semibold text-soft underline decoration-soft/40 underline-offset-2 hover:text-alert"
+                              >
+                                Withdraw
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ) : user?.role === "business" ? (
+                        <button
+                          type="button"
+                          onClick={() => setSponsorEvent(ev)}
+                          className="flex w-full items-center justify-between rounded-lg bg-ink px-3 py-2 text-left text-xs font-bold text-white transition-colors hover:bg-ink/85"
+                        >
+                          <span>Sponsor this opening slot</span>
+                          <span className="tabular-nums text-key">{euro(ev.scoutSlot.feeEur)}+ →</span>
+                        </button>
+                      ) : !user ? (
+                        <p className="border-t border-ink/10 pt-2 text-soft">
+                          Brand?{" "}
+                          <Link href="/login?next=/" className={`${textLink} text-xs`}>
+                            Log in to sponsor this opening slot →
+                          </Link>
+                        </p>
+                      ) : null)}
+
+                    {/* Ticket-backed "Vote Your Opener" live ballot (voting venues only) */}
+                    {ev.scoutSlot.slotMode === "voting" && nominees.length > 0 && (
+                      <div className="border-t border-ink/15 pt-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-ink">Back an opener · Fan signal</span>
+                          <span className="text-[11px] font-semibold tabular-nums text-soft">
+                            {eventVotesTotal} verified vote{eventVotesTotal === 1 ? "" : "s"}
                           </span>
                         </div>
-                        <p className="mt-0.5 text-ink/80">{sponsor.deliverable}</p>
-                        {sponsor.perkCode && (
-                          <p className="mt-1 font-semibold">
-                            Ticket-holder perk:{" "}
-                            <span className="rounded bg-ink px-1.5 py-0.5 font-mono text-[11px] text-white">
-                              {sponsor.perkCode}
-                            </span>{" "}
-                            <span className="font-normal text-ink/75">({sponsor.product})</span>
-                          </p>
-                        )}
-                        {isMySponsorship && (
-                          <div className="mt-1.5 flex gap-3 border-t border-ink/15 pt-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setSponsorEvent(ev)}
-                              className={`${textLink} text-xs`}
-                            >
-                              Edit sponsorship
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => store.cancelSponsorship(ev.id).catch(() => {})}
-                              className="text-xs font-semibold text-soft underline decoration-soft/40 underline-offset-2 hover:text-alert"
-                            >
-                              Withdraw
-                            </button>
-                          </div>
-                        )}
+                        <p className="mt-0.5 text-[11px] text-soft">
+                          {myTicket
+                            ? `Ticket ${myTicket.id} unlocked your vote — fan votes advise the organizer & scout (final call stays with the organizer):`
+                            : "Buy a ticket to cast 1 verified fan vote — helps the organizer & scout choose the final opener."}
+                        </p>
+                        <div className="mt-2 space-y-1.5">
+                          {nominees.slice(0, 4).map((nom) => {
+                            const pct = eventVotesTotal > 0 ? Math.round((nom.votes / eventVotesTotal) * 100) : 0;
+                            const isPicked = myVoteId === nom.id;
+                            const busy = votingKey === `${ev.id}:${nom.id}`;
+                            return (
+                              <button
+                                key={nom.id}
+                                type="button"
+                                disabled={busy}
+                                onClick={async () => {
+                                  setVoteError(null);
+                                  if (!myTicket) {
+                                    setTicketEvent(ev);
+                                    return;
+                                  }
+                                  setVotingKey(`${ev.id}:${nom.id}`);
+                                  try {
+                                    await store.voteOpener(ev.id, myTicket.id, nom.id);
+                                  } catch (err) {
+                                    setVoteError(err instanceof Error ? err.message : "Could not record vote.");
+                                  } finally {
+                                    setVotingKey(null);
+                                  }
+                                }}
+                                className={`block w-full rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
+                                  isPicked
+                                    ? "border-ink bg-key/45"
+                                    : "border-ink/15 bg-wall hover:border-ink"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                  <span className="font-bold text-ink">
+                                    {nom.name}
+                                    {nom.fromStudio && (
+                                      <span className="ml-1 rounded bg-ink px-1 py-0.5 text-[9px] text-white">
+                                        Studio
+                                      </span>
+                                    )}
+                                  </span>
+                                  <span className="shrink-0 font-semibold tabular-nums text-ink">
+                                    {busy ? "Voting…" : isPicked ? `Voted ✓ (${nom.votes})` : `${nom.votes} · ${pct}%`}
+                                  </span>
+                                </div>
+                                <div className="mt-1 h-1 overflow-hidden rounded-full bg-floor">
+                                  <div
+                                    className="h-full rounded-full bg-ink transition-all duration-300"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {voteError && <p className="mt-1.5 text-[11px] font-semibold text-alert">{voteError}</p>}
                       </div>
-                    ) : user?.role === "business" ? (
-                      <button
-                        type="button"
-                        onClick={() => setSponsorEvent(ev)}
-                        className="flex w-full items-center justify-between rounded-lg bg-ink px-3 py-2 text-left text-xs font-bold text-white transition-colors hover:bg-ink/85"
-                      >
-                        <span>Sponsor this opening slot</span>
-                        <span className="tabular-nums text-key">{euro(ev.scoutSlot.feeEur)}+ →</span>
-                      </button>
-                    ) : !user ? (
-                      <p className="border-t border-ink/10 pt-2 text-soft">
-                        Brand?{" "}
-                        <Link href="/login?next=/" className={`${textLink} text-xs`}>
-                          Log in to sponsor this opening slot →
-                        </Link>
-                      </p>
-                    ) : null}
+                    )}
                   </div>
                 )}
 
@@ -296,13 +385,18 @@ export function EventsCatalog() {
       {ticketEvent && (
         <TicketSheet
           event={ticketEvent}
-          sponsor={store.sponsorships[ticketEvent.id]}
+          sponsor={ticketEvent.scoutSlot?.slotMode === "sponsored" ? store.sponsorships[ticketEvent.id] : undefined}
+          nominees={ticketEvent.scoutSlot?.slotMode === "voting" ? (store.nomineesByEvent[ticketEvent.id] ?? []) : []}
+          votedNomineeId={store.myVotes[ticketEvent.id]}
           onClose={() => setTicketEvent(null)}
-          onConfirm={async (qty) => {
-            await store.buyTickets(ticketEvent.id, qty, ticketEvent.priceEur);
+          onConfirm={async (qty) => store.buyTickets(ticketEvent.id, qty, ticketEvent.priceEur)}
+          onVote={async (ticketId, nomineeId) => {
+            await store.voteOpener(ticketEvent.id, ticketId, nomineeId);
           }}
         />
       )}
+
+      {showLiveQr && <LiveStageQrModal onClose={() => setShowLiveQr(false)} />}
 
       {sponsorEvent && sponsorEvent.scoutSlot && (
         <SponsorSheet
@@ -333,19 +427,26 @@ export function EventsCatalog() {
 function TicketSheet({
   event,
   sponsor,
+  nominees,
+  votedNomineeId,
   onClose,
   onConfirm,
+  onVote,
 }: {
   event: EventItem;
   sponsor?: SlotSponsorship;
+  nominees: OpenerNominee[];
+  votedNomineeId?: string;
   onClose: () => void;
-  onConfirm: (qty: number) => Promise<void>;
+  onConfirm: (qty: number) => Promise<TicketOrder>;
+  onVote: (ticketId: string, nomineeId: string) => Promise<void>;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [qty, setQty] = useState(1);
   const [saving, setSaving] = useState(false);
+  const [votingId, setVotingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [order, setOrder] = useState<TicketOrder | null>(null);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -382,27 +483,73 @@ function TicketSheet({
           </button>
         </div>
 
-        {done ? (
-          <div className="mt-8 rounded-2xl bg-key p-6">
-            <p className="display text-4xl">You&apos;re in!</p>
-            <p className="mt-2 leading-relaxed">
-              {qty} ticket{qty === 1 ? "" : "s"} ({euro(qty * event.priceEur)}) saved to <strong>Your tickets</strong>.
-              Show your pass code at the door from {event.doorsOpen}.
-            </p>
-            {sponsor?.perkCode && (
-              <p className="mt-3 rounded-xl bg-wall/90 px-3.5 py-2.5 text-sm">
-                <strong>{sponsor.brandName} fan perk unlocked:</strong> use code{" "}
-                <span className="rounded bg-ink px-2 py-0.5 font-mono text-xs font-bold text-white">
-                  {sponsor.perkCode}
-                </span>{" "}
-                for {sponsor.product}.
+        {order ? (
+          <div className="mt-8 space-y-5">
+            <div className="rounded-2xl bg-key p-6">
+              <p className="display text-4xl">You&apos;re in!</p>
+              <p className="mt-2 leading-relaxed">
+                {qty} ticket{qty === 1 ? "" : "s"} ({euro(qty * event.priceEur)}) saved to <strong>Your tickets</strong>{" "}
+                (<span className="font-mono text-xs font-bold">{order.id}</span>). Show your pass code at the door from{" "}
+                {event.doorsOpen}.
               </p>
+              {sponsor?.perkCode && (
+                <p className="mt-3 rounded-xl bg-wall/90 px-3.5 py-2.5 text-sm">
+                  <strong>{sponsor.brandName} fan perk unlocked:</strong> use code{" "}
+                  <span className="rounded bg-ink px-2 py-0.5 font-mono text-xs font-bold text-white">
+                    {sponsor.perkCode}
+                  </span>{" "}
+                  for {sponsor.product}.
+                </p>
+              )}
+            </div>
+
+            {nominees.length > 0 && (
+              <div className="rounded-2xl border border-line bg-floor p-5">
+                <p className="text-xs font-bold uppercase tracking-wide text-soft">Ticket perk unlocked</p>
+                <p className="mt-1 text-lg font-bold">Back who should open {event.title}</p>
+                <p className="mt-0.5 text-xs text-soft">
+                  Your verified ticket vote signals crowd demand to the concert organizer &amp; scout — the organizer
+                  makes the final lineup call.
+                </p>
+                <div className="mt-3 space-y-2">
+                  {nominees.slice(0, 4).map((nom) => {
+                    const picked = votedNomineeId === nom.id;
+                    return (
+                      <button
+                        key={nom.id}
+                        type="button"
+                        disabled={votingId === nom.id}
+                        onClick={async () => {
+                          setVotingId(nom.id);
+                          setError(null);
+                          try {
+                            await onVote(order.id, nom.id);
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Could not record vote.");
+                          } finally {
+                            setVotingId(null);
+                          }
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-sm transition-colors ${
+                          picked ? "border-ink bg-key font-bold" : "border-line bg-wall hover:border-ink"
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold">{nom.name}</p>
+                          <p className="text-xs text-soft">{nom.specialization}</p>
+                        </div>
+                        <span className="shrink-0 text-xs font-bold tabular-nums">
+                          {votingId === nom.id ? "Voting…" : picked ? "Voted ✓" : `${nom.votes} votes`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {error && <p className="mt-2 text-xs font-semibold text-alert">{error}</p>}
+              </div>
             )}
-            <button
-              type="button"
-              onClick={() => ref.current?.close()}
-              className={`${button.ink} mt-6 w-full`}
-            >
+
+            <button type="button" onClick={() => ref.current?.close()} className={`${button.ink} w-full`}>
               Done
             </button>
           </div>
@@ -449,8 +596,8 @@ function TicketSheet({
                   setSaving(true);
                   setError(null);
                   try {
-                    await onConfirm(qty);
-                    setDone(true);
+                    const created = await onConfirm(qty);
+                    setOrder(created);
                   } catch (err) {
                     setError(err instanceof Error ? err.message : "Could not save ticket.");
                   } finally {

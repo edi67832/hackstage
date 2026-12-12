@@ -30,6 +30,12 @@ export async function POST(request: Request) {
   if (!event || !event.scoutSlot) {
     return Response.json({ error: "Open concert slot not found." }, { status: 404 });
   }
+  if (event.scoutSlot.slotMode !== "sponsored") {
+    return Response.json(
+      { error: "This venue uses fan-backed opener selection rather than brand sponsorship." },
+      { status: 400 },
+    );
+  }
   if (!brandName) {
     return Response.json({ error: "Enter your brand name." }, { status: 400 });
   }

@@ -239,6 +239,8 @@ export type VerifiedArtistProfile = {
 };
 
 export type ScoutSlot = {
+  /** Whether this venue's opening slot is brand-sponsored or fan-voted (never both). */
+  slotMode: "sponsored" | "voting";
   scoutName: string;
   scoutTeam: string;
   scoutEmail: string;
@@ -316,4 +318,16 @@ export type SlotSponsorship = {
   deliverable: string;
   perkCode: string;
   createdAt: string;
+};
+
+/** An emerging artist competing for a concert's opening act slot (fan votes advise the organizer/scout). */
+export type OpenerNominee = {
+  id: string;
+  eventId: string;
+  name: string;
+  handle: string;
+  specialization: string;
+  city: string;
+  votes: number;
+  fromStudio?: boolean;
 };

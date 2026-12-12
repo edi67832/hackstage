@@ -154,7 +154,11 @@ function StudioInner() {
             const slot = ev.scoutSlot!;
             const headliner = getCreator(ev.headlinerId);
             const app = store.scoutApplications[ev.id];
-            const sponsor = store.sponsorships[ev.id];
+            const sponsor = slot.slotMode === "sponsored" ? store.sponsorships[ev.id] : undefined;
+            const nominees = slot.slotMode === "voting" ? (store.nomineesByEvent[ev.id] ?? []) : [];
+            const eventVotes = nominees.reduce((sum, n) => sum + n.votes, 0);
+            const myNominee = nominees.find((n) => n.name.toLowerCase() === profile.name.toLowerCase());
+            const crowdBoost = myNominee ? Math.min(10, myNominee.votes * 2) : 0;
             const isOpen = activeEventId === ev.id;
 
             return (
@@ -232,10 +236,27 @@ function StudioInner() {
                   </div>
                 </div>
 
-                {/* Requirements bar */}
-                <div className="border-t border-line/70 bg-floor/50 px-6 py-3 text-xs text-soft">
-                  <span className="font-bold text-ink">What {slot.scoutName} looks for: </span>
-                  {slot.requirements.join(" · ")}
+                {/* Requirements bar + Live Crowd Votes */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line/70 bg-floor/50 px-6 py-3 text-xs text-soft">
+                  <div>
+                    <span className="font-bold text-ink">What {slot.scoutName} looks for: </span>
+                    {slot.requirements.join(" · ")}
+                  </div>
+                  <div className="shrink-0 font-semibold text-ink tabular-nums">
+                    {slot.slotMode === "voting" ? (
+                      myNominee && myNominee.votes > 0 ? (
+                        <span className="rounded-full bg-key px-2.5 py-0.5 font-bold">
+                          {myNominee.votes} fan vote{myNominee.votes === 1 ? "" : "s"} (+{crowdBoost} Crowd Buzz · organizer decides)
+                        </span>
+                      ) : (
+                        <span>
+                          {eventVotes} fan vote{eventVotes === 1 ? "" : "s"} advising organizer
+                        </span>
+                      )
+                    ) : (
+                      <span>{sponsor ? `Brand-sponsored (${sponsor.brandName})` : "Brand-sponsored slot"}</span>
+                    )}
+                  </div>
                 </div>
 
                 {/* First convincing pitch form + auto-attached public artist card */}

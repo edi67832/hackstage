@@ -8,6 +8,7 @@ import type {
   Creator,
   Offer,
   OfferStatus,
+  OpenerNominee,
   Platform,
   Post,
   Role,
@@ -1170,4 +1171,91 @@ export async function deleteSlotSponsorship(eventId: string, businessId: string)
       "deleteSlotSponsorship",
     ) ?? [];
   return rows.length > 0;
+}
+
+// ---------- Ticket-backed "Vote Your Opener" (fan signal for organizer/scout) ----------
+
+export async function listStudioNomineesByEvent(): Promise<Record<string, Omit<OpenerNominee, "votes">[]>> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb.from("scout_applications").select("user_id, event_id, attached_profile, status").neq("status", "declined"),
+      "listStudioNomineesByEvent",
+    ) ?? [];
+
+  const out: Record<string, Omit<OpenerNominee, "votes">[]> = {};
+  for (const r of rows as {
+    user_id: string;
+    event_id: string;
+    attached_profile: ScoutApplication["attachedProfile"];
+  }[]) {
+    const list = (out[r.event_id] ??= []);
+    const id = `studio-${r.user_id}`;
+    if (!list.some((x) => x.id === id)) {
+      list.push({
+        id,
+        eventId: r.event_id,
+        name: r.attached_profile.name,
+        handle: r.attached_profile.handle,
+        specialization: r.attached_profile.specialization,
+        city: r.attached_profile.city,
+        fromStudio: true,
+      });
+    }
+  }
+  return out;
+}
+
+export async function getOpenerVoteCounts(): Promise<{
+  byEventAndNominee: Record<string, Record<string, number>>;
+  totalVotes: number;
+}> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows = assertOk(await sb.from("opener_votes").select("event_id, nominee_id"), "getOpenerVoteCounts") ?? [];
+  const byEventAndNominee: Record<string, Record<string, number>> = {};
+  let totalVotes = 0;
+  for (const r of rows as { event_id: string; nominee_id: string }[]) {
+    const map = (byEventAndNominee[r.event_id] ??= {});
+    map[r.nominee_id] = (map[r.nominee_id] ?? 0) + 1;
+    totalVotes += 1;
+  }
+  return { byEventAndNominee, totalVotes };
+}
+
+export async function castOpenerVote(input: {
+  eventId: string;
+  ticketId: string;
+  nomineeId: string;
+  nomineeName: string;
+}): Promise<{ ok: true } | { error: string; status: number }> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+
+  const ticket = assertOk(
+    await sb.from("ticket_orders").select("id, event_id").eq("id", input.ticketId).maybeSingle(),
+    "castOpenerVote_verifyTicket",
+  );
+  if (!ticket) {
+    return { error: "Ticket code not found. Buy a ticket for this show first.", status: 403 };
+  }
+  if ((ticket as { event_id: string }).event_id !== input.eventId) {
+    return { error: "That ticket belongs to a different concert.", status: 403 };
+  }
+
+  assertOk(
+    await sb.from("opener_votes").upsert(
+      {
+        event_id: input.eventId,
+        ticket_id: input.ticketId,
+        nominee_id: input.nomineeId,
+        nominee_name: input.nomineeName,
+      },
+      { onConflict: "ticket_id" },
+    ),
+    "castOpenerVote_upsert",
+  );
+
+  return { ok: true };
 }

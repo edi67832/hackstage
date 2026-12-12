@@ -152,6 +152,16 @@ create table if not exists public.slot_sponsorships (
 );
 create index if not exists slot_sponsorships_business_idx on public.slot_sponsorships(business_id, created_at desc);
 
+create table if not exists public.opener_votes (
+  id uuid primary key default gen_random_uuid(),
+  event_id text not null,
+  ticket_id text unique not null references public.ticket_orders(id) on delete cascade,
+  nominee_id text not null,
+  nominee_name text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists opener_votes_event_nominee_idx on public.opener_votes(event_id, nominee_id);
+
 -- Enable Row Level Security on all tables.
 alter table public.app_meta enable row level security;
 alter table public.users enable row level security;
@@ -164,3 +174,4 @@ alter table public.ticket_orders enable row level security;
 alter table public.verified_artists enable row level security;
 alter table public.scout_applications enable row level security;
 alter table public.slot_sponsorships enable row level security;
+alter table public.opener_votes enable row level security;

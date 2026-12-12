@@ -13,6 +13,7 @@ import type {
   Brief,
   Campaign,
   MatchResult,
+  OpenerNominee,
   ScoutApplication,
   ScoutApplicationStatus,
   SlotSponsorship,
@@ -32,6 +33,12 @@ type State = {
   acceptedOpeningActs: Record<string, { id: string; name: string; specialization: string }[]>;
   /** Keyed by eventId -> brand sponsoring the concert's opening act slot (from Supabase) */
   sponsorships: Record<string, SlotSponsorship>;
+  /** Keyed by eventId -> emerging opener nominees with live fan vote counts (from Supabase) */
+  nomineesByEvent: Record<string, OpenerNominee[]>;
+  totalVotes: number;
+  totalTickets: number;
+  /** Keyed by eventId -> nomineeId voted for in this browser session */
+  myVotes: Record<string, string>;
   // The business draft: Brief -> Casting -> Campaign.
   briefText: string;
   brief: Brief | null;
@@ -47,6 +54,10 @@ const EMPTY: State = {
   scoutApplications: {},
   acceptedOpeningActs: {},
   sponsorships: {},
+  nomineesByEvent: {},
+  totalVotes: 0,
+  totalTickets: 0,
+  myVotes: {},
   briefText: "",
   brief: null,
   matches: null,
@@ -86,6 +97,8 @@ type Store = State & {
     perkCode: string;
   }) => Promise<SlotSponsorship>;
   cancelSponsorship: (eventId: string) => Promise<void>;
+  voteOpener: (eventId: string, ticketId: string, nomineeId: string) => Promise<void>;
+  refreshLive: () => Promise<void>;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -111,6 +124,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           picked: Array.isArray(parsed.picked) ? parsed.picked : [],
           campaign: parsed.campaign ?? null,
           tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
+          myVotes: parsed.myVotes && typeof parsed.myVotes === "object" ? parsed.myVotes : {},
         }));
       }
       const savedLang = localStorage.getItem(LANG_KEY);
@@ -121,35 +135,44 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setReady(true);
   }, []);
 
+  const refreshLive = useCallback(async () => {
+    try {
+      const [ticketRes, sponsorRes, votesRes] = await Promise.all([
+        fetch("/api/tickets", { cache: "no-store" }),
+        fetch("/api/sponsorships", { cache: "no-store" }),
+        fetch("/api/votes", { cache: "no-store" }),
+      ]);
+      const ticketData = ticketRes.ok ? await ticketRes.json() : null;
+      const sponsorData = sponsorRes.ok ? await sponsorRes.json() : null;
+      const votesData = votesRes.ok ? await votesRes.json() : null;
+
+      const sponsorships: Record<string, SlotSponsorship> = {};
+      for (const sp of (sponsorData?.sponsorships ?? []) as SlotSponsorship[]) {
+        sponsorships[sp.eventId] = sp;
+      }
+
+      setState((s) => ({
+        ...s,
+        eventTicketCounts: ticketData?.counts ?? s.eventTicketCounts,
+        acceptedOpeningActs: ticketData?.acceptedOpeningActs ?? s.acceptedOpeningActs,
+        tickets: user && ticketData ? (ticketData.tickets ?? []) : s.tickets,
+        sponsorships: sponsorData ? sponsorships : s.sponsorships,
+        nomineesByEvent: votesData?.nomineesByEvent ?? s.nomineesByEvent,
+        totalVotes: typeof votesData?.totalVotes === "number" ? votesData.totalVotes : s.totalVotes,
+        totalTickets: typeof votesData?.totalTickets === "number" ? votesData.totalTickets : s.totalTickets,
+      }));
+    } catch {
+      // Ignore transient network errors
+    }
+  }, [user]);
+
   // Hydrate live DB state whenever the signed-in user changes
   useEffect(() => {
     if (user === undefined) return;
     let active = true;
 
     async function hydrate() {
-      try {
-        const [ticketRes, sponsorRes] = await Promise.all([
-          fetch("/api/tickets", { cache: "no-store" }),
-          fetch("/api/sponsorships", { cache: "no-store" }),
-        ]);
-        const ticketData = ticketRes.ok ? await ticketRes.json() : null;
-        const sponsorData = sponsorRes.ok ? await sponsorRes.json() : null;
-        if (active) {
-          const sponsorships: Record<string, SlotSponsorship> = {};
-          for (const sp of (sponsorData?.sponsorships ?? []) as SlotSponsorship[]) {
-            sponsorships[sp.eventId] = sp;
-          }
-          setState((s) => ({
-            ...s,
-            eventTicketCounts: ticketData?.counts ?? s.eventTicketCounts,
-            acceptedOpeningActs: ticketData?.acceptedOpeningActs ?? s.acceptedOpeningActs,
-            tickets: user && ticketData ? (ticketData.tickets ?? []) : s.tickets,
-            sponsorships: sponsorData ? sponsorships : s.sponsorships,
-          }));
-        }
-      } catch {
-        // Ignore transient network errors on initial load
-      }
+      await refreshLive();
 
       if (!user) {
         if (active) setState((s) => ({ ...s, verifiedProfile: null, scoutApplications: {} }));
@@ -181,7 +204,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, [user]);
+  }, [user, refreshLive]);
 
   useEffect(() => {
     if (!ready) return;
@@ -195,12 +218,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           picked: state.picked,
           campaign: state.campaign,
           tickets: state.tickets,
+          myVotes: state.myVotes,
         }),
       );
     } catch {
       // Storage full or blocked: still works in memory.
     }
-  }, [state.briefText, state.brief, state.matches, state.picked, state.campaign, state.tickets, ready]);
+  }, [state.briefText, state.brief, state.matches, state.picked, state.campaign, state.tickets, state.myVotes, ready]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -223,7 +247,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         eventTicketCounts: s.eventTicketCounts,
         acceptedOpeningActs: s.acceptedOpeningActs,
         sponsorships: s.sponsorships,
+        nomineesByEvent: s.nomineesByEvent,
+        totalVotes: s.totalVotes,
+        totalTickets: s.totalTickets,
         tickets: keepTickets ? s.tickets : [],
+        myVotes: keepTickets ? s.myVotes : {},
       })),
     [],
   );
@@ -234,6 +262,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setState((s) => ({
       ...s,
       tickets: [ticket, ...s.tickets],
+      totalTickets: s.totalTickets + ticket.quantity,
       eventTicketCounts: {
         ...s.eventTicketCounts,
         [eventId]: (s.eventTicketCounts[eventId] ?? 0) + ticket.quantity,
@@ -329,6 +358,22 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const voteOpener = useCallback(async (eventId: string, ticketId: string, nomineeId: string) => {
+    const data = await post<{
+      nomineesByEvent: Record<string, OpenerNominee[]>;
+      totalVotes: number;
+      totalTickets: number;
+      votedNomineeId: string;
+    }>("/api/votes", { eventId, ticketId, nomineeId });
+    setState((s) => ({
+      ...s,
+      nomineesByEvent: data.nomineesByEvent,
+      totalVotes: data.totalVotes,
+      totalTickets: data.totalTickets,
+      myVotes: { ...s.myVotes, [eventId]: data.votedNomineeId },
+    }));
+  }, []);
+
   const value = useMemo(
     () => ({
       ...state,
@@ -344,6 +389,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       respondToScoutOffer,
       sponsorSlot,
       cancelSponsorship,
+      voteOpener,
+      refreshLive,
     }),
     [
       state,
@@ -359,6 +406,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       respondToScoutOffer,
       sponsorSlot,
       cancelSponsorship,
+      voteOpener,
+      refreshLive,
     ],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
