@@ -1,13 +1,13 @@
 // How each demo creator is drawn. Pure data, so a future iPhone app can reuse it.
 // Swap any value to restyle a portrait; the drawing code lives in components/Portrait.tsx.
 
-/** Studio backdrop papers. */
+/** Alpine editorial backdrop papers harmonized with Glacier Blue, Deep Navy & Champagne Gold. */
 export const PAPERS = {
-  blush: "#f7c1cf",
-  marigold: "#f7b733",
-  coral: "#f57f68",
-  sky: "#97ccee",
-  lilac: "#c2aeea",
+  blush: "#6fb5ea",
+  marigold: "#efe5ce",
+  coral: "#d7e8f7",
+  sky: "#b5daf6",
+  lilac: "#c5d9ef",
 } as const;
 export type Paper = keyof typeof PAPERS;
 
