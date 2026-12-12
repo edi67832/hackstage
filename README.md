@@ -1,36 +1,77 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CREATORMATCH
 
-## Getting Started
+**Stop choosing creators by followers. Start choosing them by fit.**
 
-First, run the development server:
+CREATORMATCH helps brands find the right content creators without hours of searching through social media. A brand describes its launch in plain words, and the app matches it with creators by audience, content, style and budget, then turns the picks into a campaign. Creators get offers that suit them, and a real say in the answer.
+
+## How it works
+
+| Screen | Address | What happens |
+|---|---|---|
+| Brief | `/` | The brand writes about its launch, then checks and corrects what the app understood. |
+| Casting | `/casting` | Creators are ranked by fit. Switch to "Most followers" to see how different that list looks. |
+| Campaign | `/campaign` | The picked creators together, with ideas, dates, replies and the budget. |
+| Creator's offer | `/offer/<creator id>` | What the creator sees: the fee, whether it matches their usual rate, and ideas in their style. They can accept, suggest a change or decline. |
+
+The 20 creators are fictional, and so are their numbers.
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 20.9 or newer.
 
 ```bash
+git clone https://github.com/edi67832/hackstage.git
+cd hackstage
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000 and click **Fill in an example** for a ready-made brief.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To see the phone layout, open http://localhost:3000/preview. It shows any page inside phone frames.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Turn on the AI (optional)
 
-## Learn More
+Without a key, the app uses built-in texts, so a demo never depends on wifi. For AI writing, copy the example file and add an Anthropic API key to it:
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+cp .env.example .env.local
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Never commit `.env.local`.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are indeed welcome!
+## How the fit score is made
 
-## Deploy on Vercel
+Each creator gets a score out of 100. Plain code works it out, so the same brief always gives the same ranking.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Part | Weight | Question |
+|---|---|---|
+| Audience | 30% | Are their fans the age and crowd you want? |
+| Content | 25% | Do they already post about your world? |
+| Reactions | 20% | Do followers actually respond? |
+| Budget | 15% | Can you pay them their usual fee? |
+| Style | 10% | Do they feel like your brand? |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+AI reads the brief and writes the words. It never changes a score.
+
+## Where things are
+
+| To change | Go to |
+|---|---|
+| Colours and type | `src/app/globals.css` |
+| Creators and their numbers | `src/data/creators.ts` |
+| How creators are drawn, and backdrop colours | `src/data/looks.ts` |
+| Screens | `src/app/` |
+| Shared pieces (cards, portraits, navigation) | `src/components/` |
+| Matching and score weights | `src/lib/scoring.ts` |
+| AI prompts | `src/lib/ai.ts` |
+| Built-in texts used without AI | `src/lib/templates.ts` |
+
+Built with React, Next.js 16, TypeScript and Tailwind CSS 4. There is no login or database: the current brief lives in the browser tab.
+
+## Branches
+
+- `main`: the current app, with the casting studio design.
+- `old`: the first design, a festival poster look, kept for reference.
+
+Working on the code? Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
