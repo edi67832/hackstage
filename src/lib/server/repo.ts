@@ -26,7 +26,7 @@ import type {
 } from "@/lib/types";
 import type { Interest, Vibe } from "@/lib/vocab";
 import { runBotVerification, runBotVerificationWithAI, type VerificationInput } from "./bot-verify";
-import { DEMO_BUSINESSES, buildHistory } from "./history";
+import { DEMO_BUSINESSES, DEV_DEMO_PARTNERS, buildDevDemoHistory, buildHistory } from "./history";
 import { hashPassword } from "./password";
 import { getSupabaseAdmin } from "./supabase";
 
@@ -323,7 +323,180 @@ function assertOk<T>(res: { data: T; error: { message: string } | null }, contex
 
 // ---------- One-time idempotent seeding ----------
 
-const g = globalThis as unknown as { __cmSeedPromise?: Promise<void> };
+const g = globalThis as unknown as {
+  __cmSeedPromise?: Promise<void>;
+  __cmDevSeedPromises?: Map<string, Promise<void>>;
+};
+
+export function ensureDevAccountSeeded(devUserId: string, devCreatorId?: string): Promise<void> {
+  if (!g.__cmDevSeedPromises) g.__cmDevSeedPromises = new Map();
+  const key = `${devUserId}:${devCreatorId ?? ""}`;
+  const existing = g.__cmDevSeedPromises.get(key);
+  if (existing) return existing;
+
+  const promise = runDevAccountSeed(devUserId, devCreatorId).catch((err) => {
+    g.__cmDevSeedPromises?.delete(key);
+    throw err;
+  });
+  g.__cmDevSeedPromises.set(key, promise);
+  return promise;
+}
+
+async function runDevAccountSeed(devUserId: string, devCreatorId?: string) {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+
+  const [bizDemoRes, creatorDemoRes] = await Promise.all([
+    sb.from("campaigns").select("id").eq("business_id", devUserId).eq("demo", true).limit(1),
+    devCreatorId
+      ? sb.from("offers").select("id").eq("creator_id", devCreatorId).eq("demo", true).limit(1)
+      : Promise.resolve({ data: [{ id: "skip" }], error: null }),
+  ]);
+  const hasBizDemo = (assertOk(bizDemoRes, "dev_seed_check_biz") ?? []).length > 0;
+  const hasCreatorDemo = (assertOk(creatorDemoRes, "dev_seed_check_creator") ?? []).length > 0;
+  if (hasBizDemo && hasCreatorDemo) return;
+
+  // Ensure all pretend partner businesses exist in `users`.
+  const partnerUsernames = DEV_DEMO_PARTNERS.map((p) => p.username);
+  const existingPartners =
+    assertOk(await sb.from("users").select("id, username").in("username", partnerUsernames), "dev_seed_fetch_partners") ?? [];
+  const partnerIds: Record<string, string> = {};
+  for (const row of existingPartners) partnerIds[row.username] = row.id;
+
+  const missingPartners = DEV_DEMO_PARTNERS.filter((p) => !partnerIds[p.username]);
+  if (missingPartners.length > 0) {
+    const businessHash = await hashPassword(SEED_BUSINESS.password);
+    const now = new Date().toISOString();
+    assertOk(
+      await sb.from("users").upsert(
+        missingPartners.map((p) => ({
+          id: randomUUID(),
+          username: p.username,
+          password_hash: businessHash,
+          role: "business" as const,
+          creator_id: null,
+          created_at: now,
+        })),
+        { onConflict: "username", ignoreDuplicates: true },
+      ),
+      "dev_seed_insert_partners",
+    );
+    const refetched =
+      assertOk(await sb.from("users").select("id, username").in("username", partnerUsernames), "dev_seed_refetch_partners") ?? [];
+    for (const row of refetched) partnerIds[row.username] = row.id;
+  }
+
+  // Ensure the developer's creator profile row exists and is populated so FK constraints & views work cleanly.
+  if (devCreatorId) {
+    const existingCreator = assertOk(
+      await sb.from("creators").select("id, listed, followers").eq("id", devCreatorId).maybeSingle(),
+      "dev_seed_check_dev_creator",
+    );
+    if (!existingCreator) {
+      assertOk(
+        await sb.from("creators").insert({
+          id: devCreatorId,
+          user_id: devUserId,
+          listed: true,
+          name: "Regele STN",
+          handle: "@regelestn",
+          niche: "Live music & culture",
+          city: "Bucharest",
+          country: "Romania",
+          platforms: ["tiktok", "instagram", "youtube"],
+          followers: 125000,
+          engagement: 7.4,
+          audience_age: [18, 30],
+          audience_interests: ["music", "pop", "festivals"],
+          tags: ["music", "pop", "festivals"],
+          vibe: ["authentic", "energetic", "bold"],
+          fee: 750,
+          bio: "Live music creator and producer based in Bucharest.",
+          photo: null,
+        }),
+        "dev_seed_insert_dev_creator",
+      );
+    } else if (!existingCreator.listed || !existingCreator.followers) {
+      assertOk(
+        await sb
+          .from("creators")
+          .update({
+            listed: true,
+            name: "Regele STN",
+            handle: "@regelestn",
+            niche: "Live music & culture",
+            city: "Bucharest",
+            country: "Romania",
+            platforms: ["tiktok", "instagram", "youtube"],
+            followers: 125000,
+            engagement: 7.4,
+            audience_age: [18, 30],
+            audience_interests: ["music", "pop", "festivals"],
+            tags: ["music", "pop", "festivals"],
+            vibe: ["authentic", "energetic", "bold"],
+            fee: 750,
+            bio: "Live music creator and producer based in Bucharest.",
+          })
+          .eq("id", devCreatorId),
+        "dev_seed_update_dev_creator",
+      );
+    }
+  }
+
+  const { businessSide, creatorSide } = buildDevDemoHistory(devUserId, devCreatorId ?? "u-dev-regele", partnerIds);
+
+  const campaignsToInsert = [
+    ...(hasBizDemo ? [] : businessSide.campaigns),
+    ...(hasCreatorDemo || !devCreatorId ? [] : creatorSide.campaigns),
+  ];
+  const offersToInsert = [
+    ...(hasBizDemo ? [] : businessSide.offers),
+    ...(hasCreatorDemo || !devCreatorId ? [] : creatorSide.offers),
+  ];
+
+  if (campaignsToInsert.length > 0) {
+    assertOk(
+      await sb.from("campaigns").insert(
+        campaignsToInsert.map((c) => ({
+          id: c.id,
+          business_id: c.businessId,
+          brief: c.brief,
+          campaign: c.campaign,
+          creator_ids: c.creatorIds,
+          created_at: c.createdAt,
+          revenue: c.revenue,
+          demo: true,
+        })),
+      ),
+      "dev_seed_campaigns",
+    );
+  }
+
+  if (offersToInsert.length > 0) {
+    assertOk(
+      await sb.from("offers").insert(
+        offersToInsert.map((o) => ({
+          id: o.id,
+          campaign_id: o.campaignId,
+          business_id: o.businessId,
+          creator_id: o.creatorId,
+          brand: o.brand,
+          product: o.product,
+          offer: o.offer,
+          status: o.status,
+          note: o.note,
+          created_at: o.createdAt,
+          answered_at: o.answeredAt,
+          seen_by_creator: o.seenByCreator,
+          seen_by_business: o.seenByBusiness,
+          post: o.post,
+          demo: true,
+        })),
+      ),
+      "dev_seed_offers",
+    );
+  }
+}
 
 export function ensureSeeded(): Promise<void> {
   if (!g.__cmSeedPromise) {

@@ -28,6 +28,7 @@ export async function POST(request: Request) {
     if (!devUser) {
       return Response.json({ error: "Could not start developer session." }, { status: 500 });
     }
+    await repo.ensureDevAccountSeeded(devUser.id, devUser.creatorId);
     await startSession(devUser.id);
     await setDevMode("developer");
     return Response.json({ user: await getUser() });

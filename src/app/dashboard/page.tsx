@@ -187,25 +187,13 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
         )}
       </section>
 
-      <section aria-labelledby="sponsorships" className="mt-12">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h2 id="sponsorships" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
-            {tr("Sponsored opening slots")}
-          </h2>
-          <Link href="/events" className={button.quiet}>
-            {tr("Browse live concerts")}
-          </Link>
-        </div>
-        {mySponsorships.length === 0 ? (
-          <Empty
-            text={tr("Cover an emerging artist's opening fee at a Bucharest or Cluj concert in exchange for soundcheck content.")}
-            action={
-              <Link href="/events" className={textLink}>
-                {tr("Sponsor an opening slot →")}
-              </Link>
-            }
-          />
-        ) : (
+      {mySponsorships.length > 0 && (
+        <section aria-labelledby="sponsorships" className="mt-12">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <h2 id="sponsorships" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
+              {tr("Sponsored opening slots")}
+            </h2>
+          </div>
           <ul className="mt-5 grid gap-4 md:grid-cols-2">
             {mySponsorships.map((sp) => {
               const ev = getEvent(sp.eventId);
@@ -247,8 +235,8 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
               );
             })}
           </ul>
-        )}
-      </section>
+        </section>
+      )}
     </>
   );
 }
