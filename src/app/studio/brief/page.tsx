@@ -13,6 +13,7 @@ import { PAPERS } from "@/data/looks";
 import { formatFollowers } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
 import { DEMO_BRIEF_TEXT, parseBriefLocally } from "@/lib/parse-local";
+import { usePhrases } from "@/lib/phrases";
 import { WEIGHTS, matchCreators } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import type { Match } from "@/lib/types";
@@ -92,6 +93,7 @@ export default function BriefPage() {
 }
 
 function Contender({ match, lang, wins = false }: { match: Match; lang: Lang; wins?: boolean }) {
+  const { say } = usePhrases();
   const c = match.creator;
   const copy = t(lang).home;
   return (
@@ -102,13 +104,13 @@ function Contender({ match, lang, wins = false }: { match: Match; lang: Lang; wi
       <div className="flex flex-col justify-between gap-6 p-5 md:p-7">
         <div>
           <h3 className="text-lg font-bold">{c.name}</h3>
-          <p className="text-soft">{c.niche}</p>
+          <p className="text-soft">{say(c.niche)}</p>
         </div>
         <div>
           <p className="display text-[clamp(3.4rem,6.6vw,6rem)]">{match.fit}</p>
           <p className="mt-1 font-semibold">{copy.fitOutOf100}</p>
           <p className="mt-3 leading-snug text-soft">
-            {formatFollowers(c.followers)} {copy.followers}. {match.headline}.
+            {formatFollowers(c.followers)} {copy.followers}. {say(match.headline)}.
           </p>
         </div>
       </div>

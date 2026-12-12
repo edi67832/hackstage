@@ -10,12 +10,14 @@ import { Figure, paperOf } from "@/components/Portrait";
 import { button, textLink } from "@/components/ui";
 import { euro, shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { getJson, useRequireRole, useSession } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import type { Creator, OfferStatus, Platform, SentOffer } from "@/lib/types";
 import { PLATFORMS, PLATFORM_LABEL } from "@/lib/vocab";
 
 export function OfferScreen() {
+  const { say, day } = usePhrases();
   const { id } = useParams<{ id: string }>();
   const user = useRequireRole("creator");
   const { refresh } = useSession();
@@ -47,7 +49,7 @@ export function OfferScreen() {
   if (error && !sent) {
     return (
       <div className="min-h-dvh bg-floor px-5 py-12 md:px-10" role="alert">
-        <p className="text-lg font-bold">{error}</p>
+        <p className="text-lg font-bold">{say(error)}</p>
         <Link href="/inbox" className={`${textLink} mt-4 inline-flex min-h-11 items-center`}>
           {copy.back}
         </Link>
@@ -57,7 +59,7 @@ export function OfferScreen() {
   if (!sent || !creator) return <div className="min-h-dvh animate-pulse bg-floor" role="status" />;
 
   const offer = sent.offer;
-  const wants = copy.wantsYou(sent.brand, sent.product);
+  const wants = copy.wantsYou(say(sent.brand), say(sent.product));
   const firstName = creator.name.split(" ")[0];
 
   async function answerWith(status: OfferStatus) {
@@ -110,16 +112,16 @@ export function OfferScreen() {
                 : copy.usualFull}
           </p>
 
-          <blockquote className="mt-8 text-xl leading-relaxed">{offer.pitch}</blockquote>
+          <blockquote className="mt-8 text-xl leading-relaxed">{say(offer.pitch)}</blockquote>
 
           <dl className="mt-8 grid grid-cols-2 gap-5 border-y border-line py-5">
             <div>
               <dt className="text-sm text-soft">{copy.whatYouMake}</dt>
-              <dd className="mt-0.5 font-semibold">{offer.deliverables.join(lang === "ro" ? " și " : " and ")}</dd>
+              <dd className="mt-0.5 font-semibold">{offer.deliverables.map(say).join(lang === "ro" ? " și " : " and ")}</dd>
             </div>
             <div>
               <dt className="text-sm text-soft">{copy.postBy}</dt>
-              <dd className="mt-0.5 font-semibold">{offer.postBy}</dd>
+              <dd className="mt-0.5 font-semibold">{day(offer.postBy)}</dd>
             </div>
           </dl>
 
@@ -127,7 +129,7 @@ export function OfferScreen() {
           <ul className="mt-3 space-y-2">
             {offer.ideas.map((idea) => (
               <li key={idea} className="rounded-md bg-floor px-4 py-3 leading-snug">
-                {idea}
+                {say(idea)}
               </li>
             ))}
           </ul>
@@ -141,7 +143,7 @@ export function OfferScreen() {
           >
             {error && (
               <p role="alert" className="mb-3 font-semibold text-alert">
-                {error}
+                {say(error)}
               </p>
             )}
             {sent.status !== "pending" ? (
@@ -200,6 +202,7 @@ export function OfferScreen() {
 
 /** After accepting: the link to the live post and its views. Saving it the first time counts the fee as earned. */
 function PostForm({ sent, creator, onSaved }: { sent: SentOffer; creator: Creator; onSaved: (o: SentOffer) => void }) {
+  const { say } = usePhrases();
   const { lang } = useStore();
   const copy = t(lang).offer;
   const [platform, setPlatform] = useState<Platform>(sent.post?.platform ?? creator.platforms[0] ?? "tiktok");
@@ -256,7 +259,7 @@ function PostForm({ sent, creator, onSaved }: { sent: SentOffer; creator: Creato
       </label>
       {error && (
         <p role="alert" className="mt-3 font-semibold text-alert">
-          {error}
+          {say(error)}
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-4">

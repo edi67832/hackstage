@@ -7,6 +7,7 @@ import { Shell } from "@/components/Shell";
 import { Thumb, button, wrap } from "@/components/ui";
 import { shortDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import type { SentCampaign, SentOffer } from "@/lib/types";
@@ -14,6 +15,7 @@ import type { SentCampaign, SentOffer } from "@/lib/types";
 type Row = SentCampaign & { offers: SentOffer[] };
 
 export default function CampaignsPage() {
+  const { say } = usePhrases();
   const { user, unread } = useSession();
   const { lang } = useStore();
   const copy = t(lang).sent;
@@ -37,7 +39,7 @@ export default function CampaignsPage() {
 
         {error && (
           <p role="alert" className="mt-8 font-semibold text-alert">
-            {error}
+            {say(error)}
           </p>
         )}
         {!rows && !error && <div role="status" className="mt-8 h-40 animate-pulse rounded-xl bg-floor" />}
@@ -62,11 +64,11 @@ export default function CampaignsPage() {
                   <Link href={`/campaigns/${c.id}`} className="group grid gap-3 py-5 md:grid-cols-[1fr_auto] md:items-center">
                     <div className="min-w-0">
                       <p className="text-sm text-soft">
-                        {copy.sentOn(c.brief.brand, shortDate(c.createdAt, lang))}
+                        {copy.sentOn(say(c.brief.brand), shortDate(c.createdAt, lang))}
                       </p>
                       <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold group-hover:underline">
-                        {c.campaign.title}
-                        <span className="text-base font-normal text-soft">{copy.forProduct(c.brief.product)}</span>
+                        {say(c.campaign.title)}
+                        <span className="text-base font-normal text-soft">{copy.forProduct(say(c.brief.product))}</span>
                         {fresh > 0 && <span className="rounded-full bg-alert px-2.5 py-0.5 text-sm text-white">{copy.newAnswers(fresh)}</span>}
                       </h2>
                       <p className="mt-1 text-sm">

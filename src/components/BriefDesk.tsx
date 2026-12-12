@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { euro } from "@/lib/format";
 import { DEMO_BRIEF, INTEREST_LABEL, VIBE_LABEL, countryLabel, t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { useSession } from "@/lib/session";
 import { CLEAR_RESULTS, post, useStore } from "@/lib/store";
 import type { Brief } from "@/lib/types";
@@ -13,6 +14,7 @@ import { CloseIcon, button, textLink } from "./ui";
 const field = "rounded-md border-[1.5px] border-ink/25 bg-wall px-2.5 py-1.5 font-semibold hover:border-ink";
 
 export function BriefDesk() {
+  const { say } = usePhrases();
   const store = useStore();
   const { brief, lang } = store;
   const copy = t(lang).brief;
@@ -66,7 +68,7 @@ export function BriefDesk() {
       </p>
       {error && (
         <p role="alert" className="mt-2 text-sm font-semibold text-alert">
-          {error}
+          {say(error)}
         </p>
       )}
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
@@ -90,6 +92,7 @@ export function BriefDesk() {
 
 /** What we understood, ready to correct and publish as a public announcement. */
 function CallSheet({ brief, onRewrite }: { brief: Brief; onRewrite: () => void }) {
+  const { tr, say } = usePhrases();
   const store = useStore();
   const { user } = useSession();
   const { lang } = store;
@@ -114,7 +117,7 @@ function CallSheet({ brief, onRewrite }: { brief: Brief; onRewrite: () => void }
   return (
     <section aria-labelledby="sheet-title" className="rounded-xl bg-wall p-5 md:p-7">
       <h2 id="sheet-title" className="display text-4xl">
-        {brief.product} {copy.by} {brief.brand}
+        {say(brief.product)} {copy.by} {say(brief.brand)}
       </h2>
       <p className="mt-3 text-soft">{copy.understood}</p>
 
@@ -224,7 +227,7 @@ function CallSheet({ brief, onRewrite }: { brief: Brief; onRewrite: () => void }
 
       <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
         <button className={`${button.primary} max-md:w-full`} disabled={Boolean(problem)} onClick={handlePublish}>
-          {published ? "Published publicly ✓" : "Publish public announcement"}
+          {published ? tr("Published publicly ✓") : tr("Publish public announcement")}
         </button>
         <button className={`${textLink} min-h-11 text-sm max-md:mx-auto`} onClick={onRewrite}>
           {copy.rewrite}

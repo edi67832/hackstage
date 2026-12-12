@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { euro } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { Brief, Campaign, Creator, OfferStatus, Post } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
@@ -38,6 +39,7 @@ export function CampaignBoard({
   actions?: (copy: () => Promise<void>, copied: string) => React.ReactNode;
   changeCast?: boolean;
 }) {
+  const { say, day } = usePhrases();
   const { lang } = useStore();
   const text = t(lang).campaign;
   const [copied, setCopied] = useState("");
@@ -53,10 +55,10 @@ export function CampaignBoard({
 
   async function copy() {
     const lines = [
-      `${campaign.title} (${brief.product} ${text.by} ${brief.brand})`,
-      campaign.concept,
+      `${say(campaign.title)} (${say(brief.product)} ${text.by} ${say(brief.brand)})`,
+      say(campaign.concept),
       "",
-      ...campaign.pieces.filter((p) => !declined(p.creatorId)).map((p) => `${p.date}: ${byId.get(p.creatorId)?.name}. ${p.idea} (${p.format})`),
+      ...campaign.pieces.filter((p) => !declined(p.creatorId)).map((p) => `${day(p.date)}: ${byId.get(p.creatorId)?.name}. ${say(p.idea)} (${say(p.format)})`),
       "",
       text.budgetLine(euro(spent), euro(brief.budget)),
     ];
@@ -76,8 +78,8 @@ export function CampaignBoard({
         <div className={`${wrap} grid items-end gap-x-10 pt-9 md:pt-14 lg:min-h-[34rem] lg:grid-cols-2`}>
           <div className="self-center lg:pb-14">
             {intro}
-            <h1 className="display text-[clamp(4.6rem,9.5vw,9rem)]">{campaign.title}</h1>
-            <p className="mt-6 max-w-[46ch] text-lg leading-relaxed md:mt-8">{campaign.concept}</p>
+            <h1 className="display text-[clamp(4.6rem,9.5vw,9rem)]">{say(campaign.title)}</h1>
+            <p className="mt-6 max-w-[46ch] text-lg leading-relaxed md:mt-8">{say(campaign.concept)}</p>
           </div>
           <GroupShot
             ids={inShot}
@@ -107,13 +109,13 @@ export function CampaignBoard({
               <li key={piece.creatorId} className="flex flex-col border-t-2 border-ink pt-4">
                 <div className={out ? "opacity-50" : ""}>
                   <div className="flex items-start justify-between gap-3">
-                    <p className={`display text-5xl ${out ? "line-through" : ""}`}>{piece.date}</p>
+                    <p className={`display text-5xl ${out ? "line-through" : ""}`}>{day(piece.date)}</p>
                     <Thumb id={c.id} className="size-14" />
                   </div>
                   <h3 className="mt-3 text-lg font-bold">{c.name}</h3>
-                  <p className="mt-1 leading-relaxed">{piece.idea}</p>
+                  <p className="mt-1 leading-relaxed">{say(piece.idea)}</p>
                   <p className="mt-2 text-sm text-soft">
-                    {piece.format}, {euro(fees[c.id] ?? 0)}
+                    {say(piece.format)}, {euro(fees[c.id] ?? 0)}
                   </p>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">

@@ -7,10 +7,12 @@ import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { EVENTS } from "@/data/events";
 import { euro } from "@/lib/format";
+import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import { CloseIcon } from "./ui";
 
 export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
+  const { tr, plural } = usePhrases();
   const store = useStore();
   const ref = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState(() => (typeof window !== "undefined" ? `${window.location.origin}/events` : ""));
@@ -68,20 +70,19 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
           <div>
             <div className="inline-flex items-center gap-2 rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
               <span className="size-2 animate-pulse rounded-full bg-ink" aria-hidden="true" />
-              LIVE STAGE DEMO · SYNCING WITH SUPABASE
+              {tr("LIVE STAGE DEMO · SYNCING WITH SUPABASE")}
             </div>
             <h2 id="live-qr-title" className="display mt-2 text-4xl md:text-5xl">
-              Scan &amp; back the opening act live
+              {tr("Scan & back the opening act live")}
             </h2>
             <p className="mt-1 text-sm text-soft">
-              1. Scan the QR on your phone and log in · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer
-              (final decision stays with the concert organizer &amp; scout).
+              {tr("1. Scan the QR on your phone and log in · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer (final decision stays with the concert organizer & scout).")}
             </p>
           </div>
           <button
             type="button"
             onClick={() => ref.current?.close()}
-            aria-label="Close"
+            aria-label={tr("Close")}
             className="flex size-11 shrink-0 items-center justify-center rounded-full bg-floor hover:bg-line"
           >
             <CloseIcon />
@@ -96,7 +97,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
               // eslint-disable-next-line @next/next/no-img-element -- client-generated data URL QR
               <img
                 src={qrDataUrl}
-                alt={`QR code for ${url}`}
+                alt={tr("QR code for {url}", { url })}
                 className="size-56 rounded-xl border border-line bg-white p-2 shadow-xs"
               />
             ) : (
@@ -104,7 +105,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
             )}
 
             <label className="mt-4 block w-full text-left text-[11px] font-bold uppercase tracking-wide text-soft">
-              Public / LAN URL for phones
+              {tr("Public / LAN URL for phones")}
               <input
                 type="url"
                 value={url}
@@ -114,7 +115,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
               />
             </label>
             <p className="mt-1.5 text-[11px] leading-snug text-soft">
-              Tip: paste your Vercel URL or local Wi-Fi IP so judges on their phones can connect.
+              {tr("Tip: paste your Vercel URL or local Wi-Fi IP so judges on their phones can connect.")}
             </p>
           </div>
 
@@ -122,15 +123,15 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-3 gap-3">
               <div className="rounded-xl bg-floor p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-soft">Tickets claimed</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-soft">{tr("Tickets claimed")}</p>
                 <p className="display mt-1 text-4xl tabular-nums">{store.totalTickets}</p>
               </div>
               <div className="rounded-xl bg-key/40 p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-ink/75">Verified votes</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-ink/75">{tr("Verified votes")}</p>
                 <p className="display mt-1 text-4xl tabular-nums">{store.totalVotes}</p>
               </div>
               <div className="rounded-xl bg-floor p-3.5">
-                <p className="text-[11px] font-bold uppercase tracking-wide text-soft">Slots funded</p>
+                <p className="text-[11px] font-bold uppercase tracking-wide text-soft">{tr("Slots funded")}</p>
                 <p className="display mt-1 text-4xl tabular-nums">
                   {sponsorshipCount}
                   {totalSponsoredEur > 0 && (
@@ -142,7 +143,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
 
             <div className="rounded-2xl border border-line bg-wall p-4">
               <p className="text-xs font-bold uppercase tracking-wide text-soft">
-                Fan-Voted Venues · Organizer Decides Final Opener
+                {tr("Fan-Voted Venues · Organizer Decides Final Opener")}
               </p>
               <div className="mt-3 space-y-3">
                 {votingEvents.map((ev) => {
@@ -158,7 +159,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
                           {ev.title} <span className="font-normal text-soft">· {ev.venue}</span>
                         </span>
                         <span className="font-semibold tabular-nums text-soft">
-                          {ticketsBought} tix · {eventTotal} vote{eventTotal === 1 ? "" : "s"}
+                          {plural(ticketsBought, "ticket")} · {plural(eventTotal, "vote")}
                         </span>
                       </div>
                       {leader && (
@@ -173,7 +174,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
                                     {nom.name}
                                     {nom.fromStudio && (
                                       <span className="ml-1.5 rounded bg-ink px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                        Studio Pitch
+                                        {tr("Studio Pitch")}
                                       </span>
                                     )}
                                   </span>
@@ -198,7 +199,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
               </div>
 
               <p className="mt-4 text-xs font-bold uppercase tracking-wide text-soft">
-                Brand-Sponsored Venues
+                {tr("Brand-Sponsored Venues")}
               </p>
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {sponsoredEvents.map((ev) => {
@@ -208,15 +209,15 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
                     <div key={ev.id} className="rounded-xl bg-floor/70 p-3 text-xs">
                       <p className="font-bold">{ev.title}</p>
                       <p className="text-soft">
-                        {ev.venue} · {ticketsBought} tix
+                        {ev.venue} · {plural(ticketsBought, "ticket")}
                       </p>
                       <p className="mt-1.5">
                         {sponsor ? (
                           <span className="inline-block rounded-full bg-key px-2.5 py-0.5 font-bold text-ink">
-                            Funded by {sponsor.brandName} · {euro(sponsor.amountEur)}
+                            {tr("Funded by {brand}", { brand: sponsor.brandName })} · {euro(sponsor.amountEur)}
                           </span>
                         ) : (
-                          <span className="text-soft">Open for brand sponsorship ({euro(ev.scoutSlot!.feeEur)})</span>
+                          <span className="text-soft">{tr("Open for brand sponsorship")} ({euro(ev.scoutSlot!.feeEur)})</span>
                         )}
                       </p>
                     </div>

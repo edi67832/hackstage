@@ -4,10 +4,12 @@
 // Proving your Spotify catalog, local buzz, and stage setup verifies your profile
 // and unlocks the Artist Studio.
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Shell } from "@/components/Shell";
 import { VerifiedBadge, button, wrap } from "@/components/ui";
 import { PAPERS } from "@/data/looks";
+import { VIBE_LABEL } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { Interest, Vibe } from "@/lib/vocab";
 
@@ -23,6 +25,7 @@ const GENRE_INTERESTS: { id: Interest; label: string }[] = [
 ];
 
 export default function VerifyPage() {
+  const { lang, tr, say } = usePhrases();
   const store = useStore();
   const router = useRouter();
 
@@ -40,20 +43,24 @@ export default function VerifyPage() {
   const [vibe, setVibe] = useState<Vibe[]>(["authentic", "energetic"]);
   const [interests, setInterests] = useState<Interest[]>(["music", "pop", "festivals"]);
   const [checking, setChecking] = useState(false);
+  // Next hides this page instead of removing it, so the button has to be freed for the next visit.
+  useLayoutEffect(() => () => setChecking(false), []);
   const [error, setError] = useState<string | null>(null);
   const isDevOverride = name.trim().toLowerCase() === "regelestn";
 
   function fillExample() {
     setName("Tarcătu & The Echoes");
     setHandle("@tarcatu.live");
-    setCity("Bucharest");
-    setSpecialization("Electric & acoustic guitar, indie-alt vocals");
+    setCity(tr("Bucharest"));
+    setSpecialization(tr("Electric & acoustic guitar, indie-alt vocals"));
     setSetup("4-piece band");
     setSpotifyUrl("https://open.spotify.com/artist/tarcatu-echoes");
     setSpotifyListeners("6800");
-    setLocalBuzz("Known across Bucharest high schools & university nights; 3 sold-out local club warmups");
+    setLocalBuzz(tr("Known across Bucharest high schools & university nights; 3 sold-out local club warmups"));
     setDemoTitle("Midnight Tram (Live Rehearsal Session)");
-    setBio("Four friends blending sharp guitar riffs with honest Romanian indie choruses. Ready to warm up real stages.");
+    setBio(
+      tr("Four friends blending sharp guitar riffs with honest Romanian indie choruses. Ready to warm up real stages."),
+    );
     setFee("420");
     setVibe(["authentic", "energetic", "bold"]);
     setInterests(["music", "pop", "festivals", "nightlife"]);
@@ -124,12 +131,12 @@ export default function VerifyPage() {
         <div className="roll" />
         <div className={`${wrap} py-10 md:py-14`}>
           <div className="max-w-2xl">
-            <VerifiedBadge label="Creator verification" />
+            <VerifiedBadge label={tr("Creator verification")} />
             <h1 className="display mt-3 text-[clamp(3rem,6.5vw,5.4rem)]">
-              Prove your craft. Get verified.
+              {tr("Prove your craft. Get verified.")}
             </h1>
             <p className="mt-4 leading-relaxed text-ink/85 md:text-lg">
-              To get in front of scouts and businesses, verify your Spotify presence and local traction.
+              {tr("To get in front of scouts and businesses, verify your Spotify presence and local traction.")}
             </p>
           </div>
         </div>
@@ -144,29 +151,29 @@ export default function VerifyPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-xl font-bold">Creator verification form</h2>
-                <p className="text-sm text-soft">Takes 30 seconds — scouts review these exact details.</p>
+                <h2 className="text-xl font-bold">{tr("Creator verification form")}</h2>
+                <p className="text-sm text-soft">{tr("Takes 30 seconds — scouts review these exact details.")}</p>
               </div>
               <button
                 type="button"
                 onClick={fillExample}
                 className="rounded-full bg-floor px-4 py-2 text-xs font-bold text-ink hover:bg-key"
               >
-                Fill in an example creator
+                {tr("Fill in an example creator")}
               </button>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Creator or team name" required>
+              <Field label={tr("Creator or team name")} required>
                 <input
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Selly & Global Records"
+                  placeholder={tr("e.g. Selly & Global Records")}
                   className={inputCls}
                 />
               </Field>
-              <Field label="Social handle" required>
+              <Field label={tr("Social handle")} required>
                 <input
                   required
                   value={handle}
@@ -178,20 +185,20 @@ export default function VerifyPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Specialization (instrument / style)" required>
+              <Field label={tr("Specialization (instrument / style)")} required>
                 <input
                   required
                   value={specialization}
                   onChange={(e) => setSpecialization(e.target.value)}
-                  placeholder="e.g. Guitar & vocals, DJ & live synth"
+                  placeholder={tr("e.g. Guitar & vocals, DJ & live synth")}
                   className={inputCls}
                 />
               </Field>
-              <Field label="Stage setup">
+              <Field label={tr("Stage setup")}>
                 <select value={setup} onChange={(e) => setSetup(e.target.value)} className={inputCls}>
                   {SETUPS.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {say(s)}
                     </option>
                   ))}
                 </select>
@@ -199,38 +206,38 @@ export default function VerifyPage() {
             </div>
 
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label="City" required>
+              <Field label={tr("City")} required>
                 <input
                   required
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
-                  placeholder="Bucharest"
+                  placeholder={tr("Bucharest")}
                   className={inputCls}
                 />
               </Field>
-              <Field label="Spotify monthly listeners">
+              <Field label={tr("Spotify monthly listeners")}>
                 <input
                   type="number"
                   min={0}
                   value={spotifyListeners}
                   onChange={(e) => setSpotifyListeners(e.target.value)}
-                  placeholder="e.g. 4200"
+                  placeholder={tr("e.g. 4200")}
                   className={inputCls}
                 />
               </Field>
-              <Field label="Usual opening fee (€)">
+              <Field label={tr("Usual opening fee (€)")}>
                 <input
                   type="number"
                   min={50}
                   value={fee}
                   onChange={(e) => setFee(e.target.value)}
-                  placeholder="e.g. 400"
+                  placeholder={tr("e.g. 400")}
                   className={inputCls}
                 />
               </Field>
             </div>
 
-            <Field label="Spotify or streaming profile URL" required>
+            <Field label={tr("Spotify or streaming profile URL")} required>
               <input
                 required
                 value={spotifyUrl}
@@ -240,39 +247,39 @@ export default function VerifyPage() {
               />
             </Field>
 
-            <Field label="Local buzz & proof (school, campus, clubs, local scene)" required>
+            <Field label={tr("Local buzz & proof (school, campus, clubs, local scene)")} required>
               <textarea
                 required
                 rows={2}
                 value={localBuzz}
                 onChange={(e) => setLocalBuzz(e.target.value)}
-                placeholder="e.g. Known across our university & played 3 packed local club warmups..."
+                placeholder={tr("e.g. Known across our university & played 3 packed local club warmups...")}
                 className={`${inputCls} resize-none`}
               />
             </Field>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Live demo / track title" required>
+              <Field label={tr("Live demo / track title")} required>
                 <input
                   required
                   value={demoTitle}
                   onChange={(e) => setDemoTitle(e.target.value)}
-                  placeholder="e.g. Midnight Tram (Live Session)"
+                  placeholder={tr("e.g. Midnight Tram (Live Session)")}
                   className={inputCls}
                 />
               </Field>
-              <Field label="Short creator bio">
+              <Field label={tr("Short creator bio")}>
                 <input
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="One sentence about your live energy"
+                  placeholder={tr("One sentence about your live energy")}
                   className={inputCls}
                 />
               </Field>
             </div>
 
             <div>
-              <p className="text-sm font-bold">Your sound &amp; scene (pick up to 4)</p>
+              <p className="text-sm font-bold">{tr("Your sound & scene (pick up to 4)")}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {GENRE_INTERESTS.map((g) => {
                   const active = interests.includes(g.id);
@@ -285,7 +292,7 @@ export default function VerifyPage() {
                         active ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line"
                       }`}
                     >
-                      {g.label}
+                      {say(g.label)}
                     </button>
                   );
                 })}
@@ -293,7 +300,7 @@ export default function VerifyPage() {
             </div>
 
             <div>
-              <p className="text-sm font-bold">Stage vibe (pick up to 3)</p>
+              <p className="text-sm font-bold">{tr("Stage vibe (pick up to 3)")}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {VIBE_OPTIONS.map((v) => {
                   const active = vibe.includes(v);
@@ -306,7 +313,7 @@ export default function VerifyPage() {
                         active ? "bg-key text-ink" : "bg-floor text-ink hover:bg-line"
                       }`}
                     >
-                      {v}
+                      {VIBE_LABEL[lang][v]}
                     </button>
                   );
                 })}
@@ -314,13 +321,13 @@ export default function VerifyPage() {
             </div>
 
             <div className="pt-2">
-              {error && <p className="mb-3 text-sm font-semibold text-alert">{error}</p>}
+              {error && <p className="mb-3 text-sm font-semibold text-alert">{say(error)}</p>}
               <button type="submit" disabled={checking} className={`${button.primary} w-full`}>
                 {checking
-                  ? "Verifying Spotify & local proof…"
+                  ? tr("Verifying Spotify & local proof…")
                   : isDevOverride
-                    ? "Enter Developer Artist Studio →"
-                    : "Verify my creator profile"}
+                    ? tr("Enter Developer Artist Studio →")
+                    : tr("Verify my creator profile")}
               </button>
             </div>
           </form>
@@ -328,26 +335,24 @@ export default function VerifyPage() {
           {/* Right sidebar: what verification unlocks */}
           <aside className="space-y-5">
             <div className="rounded-2xl bg-floor p-6">
-              <h2 className="display text-3xl">What unlocks after verification</h2>
+              <h2 className="display text-3xl">{tr("What unlocks after verification")}</h2>
               <ul className="mt-4 space-y-3 text-sm leading-relaxed">
                 <li className="rounded-xl bg-wall p-4">
-                  <p className="font-bold">1. Verified badge on the public directory</p>
+                  <p className="font-bold">{tr("1. Verified badge on the public directory")}</p>
                   <p className="mt-1 text-soft">
-                    Clients and scouts see your specialization, setup, Spotify proof, and verified status.
+                    {tr("Clients and scouts see your specialization, setup, Spotify proof, and verified status.")}
                   </p>
                 </li>
                 <li className="rounded-xl bg-wall p-4">
-                  <p className="font-bold">2. Scout Interviews for Opening Acts</p>
+                  <p className="font-bold">{tr("2. Scout Interviews for Opening Acts")}</p>
                   <p className="mt-1 text-soft">
-                    Every headliner has a scout. Interview directly for concert opening slots — when you accept an
-                    offer, you appear live on the event&apos;s public lineup.
+                    {tr("Every headliner has a scout. Interview directly for concert opening slots — when you accept an offer, you appear live on the event's public lineup.")}
                   </p>
                 </li>
                 <li className="rounded-xl bg-wall p-4">
-                  <p className="font-bold">3. Offers from brands too</p>
+                  <p className="font-bold">{tr("3. Offers from brands too")}</p>
                   <p className="mt-1 text-soft">
-                    The same account gets paid offers from brands. Fill in your profile so they can cast you, and keep
-                    buying concert tickets as usual.
+                    {tr("The same account gets paid offers from brands. Fill in your profile so they can cast you, and keep buying concert tickets as usual.")}
                   </p>
                 </li>
               </ul>

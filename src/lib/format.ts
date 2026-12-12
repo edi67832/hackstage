@@ -27,10 +27,10 @@ export function shortDate(iso: string, lang: Lang = "en") {
   return new Date(iso).toLocaleDateString(lang === "ro" ? "ro-RO" : "en-GB", { day: "numeric", month: "short" });
 }
 
-/** "2026-12" → "Dec" or "December 2026" */
-export function monthName(key: string, long = false) {
+/** "2026-12" → "Dec" or "December 2026" / "dec." or "decembrie 2026" */
+export function monthName(key: string, long = false, lang: Lang = "en") {
   const [y, m] = key.split("-").map(Number);
-  return new Date(y, m - 1, 1).toLocaleDateString("en-GB", long ? { month: "long", year: "numeric" } : { month: "short" });
+  return new Date(y, m - 1, 1).toLocaleDateString(lang === "ro" ? "ro-RO" : "en-GB", long ? { month: "long", year: "numeric" } : { month: "short" });
 }
 
 /** "music, nightlife and festivals" / "muzică, viață de noapte și festivaluri" */

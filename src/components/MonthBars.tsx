@@ -5,6 +5,7 @@
 // Each column is a button: hover or focus shows its value, a click selects that month.
 import { useState } from "react";
 import { monthName } from "@/lib/format";
+import { usePhrases } from "@/lib/phrases";
 
 const ON = "#35102a";
 const OFF = "#9c8494";
@@ -34,6 +35,7 @@ export function MonthBars({
   selected: string[];
   onSelect: (month: string) => void;
 }) {
+  const { lang, tr } = usePhrases();
   const [hover, setHover] = useState<string | null>(null);
   const max = Math.max(...data.map((d) => d.value), 0);
   const top = niceMax(max);
@@ -47,7 +49,7 @@ export function MonthBars({
     <figure className="rounded-xl bg-floor p-4 md:p-5">
       <figcaption className="font-semibold">{title}</figcaption>
       <div className="relative mt-3">
-        <svg viewBox={`0 0 ${W} ${H + 22}`} className="block w-full overflow-visible" role="img" aria-label={`${title} by month`}>
+        <svg viewBox={`0 0 ${W} ${H + 22}`} className="block w-full overflow-visible" role="img" aria-label={tr("{title} by month", { title })}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={PAD_LEFT} x2={W} y1={y(t)} y2={y(t)} stroke={GRID} strokeWidth="1" />
@@ -70,7 +72,7 @@ export function MonthBars({
                   </text>
                 )}
                 <text x={x + BAR / 2} y={H + 16} textAnchor="middle" className={`text-[11px] ${on ? "fill-ink font-bold" : "fill-soft"}`}>
-                  {monthName(d.month)}
+                  {monthName(d.month, false, lang)}
                 </text>
               </g>
             );
@@ -83,7 +85,7 @@ export function MonthBars({
               key={d.month}
               type="button"
               className="relative flex-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-0"
-              aria-label={`${monthName(d.month, true)}: ${format(d.value)}. Show this month.`}
+              aria-label={`${monthName(d.month, true, lang)}: ${format(d.value)}. ${tr("Show this month.")}`}
               aria-pressed={selected.includes(d.month) && single}
               onPointerEnter={() => setHover(d.month)}
               onPointerLeave={() => setHover(null)}
@@ -94,7 +96,7 @@ export function MonthBars({
               {hover === d.month && (
                 <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full rounded-md bg-ink px-2.5 py-1.5 text-left whitespace-nowrap text-white shadow-lg">
                   <span className="block text-sm font-bold">{format(d.value)}</span>
-                  <span className="block text-xs text-white/75">{monthName(d.month, true)}</span>
+                  <span className="block text-xs text-white/75">{monthName(d.month, true, lang)}</span>
                 </span>
               )}
             </button>

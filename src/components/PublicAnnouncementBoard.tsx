@@ -7,11 +7,13 @@ import { useState } from "react";
 import { getArtistMeta } from "@/data/artists-meta";
 import { CREATORS } from "@/data/creators";
 import { euro, formatFollowers } from "@/lib/format";
+import { usePhrases } from "@/lib/phrases";
 import { matchCreators } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import { Thumb, VerifiedBadge, button, wrap } from "./ui";
 
 export function PublicAnnouncementBoard() {
+  const { tr, rich, say, day, plural } = usePhrases();
   const store = useStore();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messagingKey, setMessagingKey] = useState<string | null>(null);
@@ -28,14 +30,13 @@ export function PublicAnnouncementBoard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
-            Public campaigns · Visible to all creators
+            {tr("Public campaigns · Visible to all creators")}
           </span>
           <h2 id="pub-ann-heading" className="display mt-3 text-[clamp(2.4rem,4.8vw,4rem)]">
-            Your live announcements
+            {tr("Your live announcements")}
           </h2>
           <p className="mt-2 max-w-[58ch] text-soft">
-            Every published announcement is visible to all verified creators so anyone can apply — and below you can
-            also message creators who might be a great fit privately.
+            {tr("Every published announcement is visible to all verified creators so anyone can apply — and below you can also message creators who might be a great fit privately.")}
           </p>
         </div>
       </div>
@@ -55,7 +56,7 @@ export function PublicAnnouncementBoard() {
                 ann.id === active.id ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line/70"
               }`}
             >
-              {ann.brief.product} ({ann.brief.brand})
+              {say(ann.brief.product)} ({ann.brief.brand})
               {ann.artistResponses.length > 0 && (
                 <span className="ml-2 rounded-full bg-key px-2 py-0.5 text-xs font-bold text-ink">
                   {ann.artistResponses.length}
@@ -71,17 +72,17 @@ export function PublicAnnouncementBoard() {
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-soft">
-              Public announcement · Posted {active.postedAt} by {active.postedBy}
+              {tr("Public announcement · Posted {date} by {name}", { date: day(active.postedAt), name: active.postedBy })}
             </p>
             <h3 className="display mt-1.5 text-4xl">
-              {active.brief.product} — {active.brief.brand}
+              {say(active.brief.product)} — {active.brief.brand}
             </h3>
-            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-soft">{active.description}</p>
+            <p className="mt-2 max-w-[62ch] text-sm leading-relaxed text-soft">{say(active.description)}</p>
           </div>
           <div className="text-right">
             <p className="display text-4xl tabular-nums">{euro(active.brief.budget)}</p>
             <p className="text-xs font-semibold text-soft">
-              Budget · {active.brief.creatorsWanted} creator{active.brief.creatorsWanted === 1 ? "" : "s"} wanted
+              {tr("Budget")} · {plural(active.brief.creatorsWanted, "creatorWanted")}
             </p>
           </div>
         </div>
@@ -89,12 +90,13 @@ export function PublicAnnouncementBoard() {
         {/* Incoming public responses from creators */}
         <div className="mt-6">
           <h4 className="text-lg font-bold">
-            Creator replies ({active.artistResponses.length})
+            {tr("Creator replies")} ({active.artistResponses.length})
           </h4>
           {active.artistResponses.length === 0 ? (
             <p className="mt-2 rounded-xl bg-floor p-4 text-sm text-soft">
-              No creator replies yet. Verified creators can see this announcement in their <strong>Open Campaigns</strong>{" "}
-              feed and reply even if you don&apos;t invite them privately.
+              {rich(
+                "No creator replies yet. Verified creators can see this announcement in their **Open Campaigns** feed and reply even if you don't invite them privately.",
+              )}
             </p>
           ) : (
             <ul className="mt-3 grid gap-3 md:grid-cols-2">
@@ -104,7 +106,7 @@ export function PublicAnnouncementBoard() {
                     <div>
                       <p className="font-bold">{resp.artistName}</p>
                       <p className="text-xs text-soft">
-                        {resp.artistHandle} · Replied {resp.sentAt}
+                        {resp.artistHandle} · {tr("Replied {date}", { date: day(resp.sentAt) })}
                       </p>
                     </div>
                     <span className="rounded-full bg-wall px-3 py-1 text-xs font-bold tabular-nums">
@@ -122,9 +124,9 @@ export function PublicAnnouncementBoard() {
         <div className="mt-8 border-t border-line pt-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h4 className="display text-3xl">Creators that might be interested</h4>
+              <h4 className="display text-3xl">{tr("Creators that might be interested")}</h4>
               <p className="mt-1 text-sm text-soft">
-                Matched by fit score for this announcement. Optionally send a private message to invite them directly.
+                {tr("Matched by fit score for this announcement. Optionally send a private message to invite them directly.")}
               </p>
             </div>
           </div>
@@ -148,24 +150,25 @@ export function PublicAnnouncementBoard() {
                           {meta.verified && <VerifiedBadge compact />}
                         </div>
                         <p className="text-xs text-soft">
-                          {meta.specialization} · {c.city}
+                          {say(meta.specialization)} · {say(c.city)}
                         </p>
                       </div>
                     </div>
                     <div className="text-right">
                       <span className="display block text-3xl leading-none">{m.fit}</span>
-                      <span className="text-[11px] font-semibold text-soft">fit</span>
+                      <span className="text-[11px] font-semibold text-soft">{tr("fit")}</span>
                     </div>
                   </div>
 
                   <p className="mt-3 text-xs text-soft">
-                    {formatFollowers(c.followers)} followers · usual fee {euro(c.fee)} · {m.headline}
+                    {tr("{followers} followers · usual fee {fee}", { followers: formatFollowers(c.followers), fee: euro(c.fee) })} ·{" "}
+                    {say(m.headline)}
                   </p>
 
                   <div className="mt-auto pt-4">
                     {existingInvite ? (
                       <div className="rounded-lg bg-key/30 p-2.5 text-xs">
-                        <p className="font-bold">Private message sent ({existingInvite.sentAt})</p>
+                        <p className="font-bold">{tr("Private message sent ({date})", { date: day(existingInvite.sentAt) })}</p>
                         <p className="mt-0.5 line-clamp-2 text-ink/80">&ldquo;{existingInvite.message}&rdquo;</p>
                       </div>
                     ) : isEditing ? (
@@ -187,14 +190,14 @@ export function PublicAnnouncementBoard() {
                         />
                         <div className="flex gap-2">
                           <button type="submit" className={`${button.primary} min-h-8 flex-1 px-3 text-xs`}>
-                            Send message
+                            {tr("Send message")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setMessagingKey(null)}
                             className={`${button.quiet} min-h-8 px-3 text-xs`}
                           >
-                            Cancel
+                            {tr("Cancel")}
                           </button>
                         </div>
                       </form>
@@ -204,12 +207,16 @@ export function PublicAnnouncementBoard() {
                         onClick={() => {
                           setMessagingKey(key);
                           setDraftMsg(
-                            `Hey ${c.name.split(" ")[0]}, we just published a public campaign for ${active.brief.product} (${active.brief.brand}) — would you help us promote it?`,
+                            tr("Hey {name}, we just published a public campaign for {product} ({brand}) — would you help us promote it?", {
+                              name: c.name.split(" ")[0],
+                              product: say(active.brief.product),
+                              brand: active.brief.brand,
+                            }),
                           );
                         }}
                         className={`${button.quiet} min-h-9 w-full bg-wall px-3 text-xs`}
                       >
-                        Message privately
+                        {tr("Message privately")}
                       </button>
                     )}
                   </div>

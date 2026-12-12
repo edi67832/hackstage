@@ -9,6 +9,7 @@ import { Shell } from "@/components/Shell";
 import { button, textLink, wrap } from "@/components/ui";
 import { euro } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import { post, useStore } from "@/lib/store";
 import type { Creator, SentCampaign, SentOffer } from "@/lib/types";
@@ -29,6 +30,7 @@ function RevenueForm({
   views: number;
   onSaved: (revenue: number | null) => void;
 }) {
+  const { say } = usePhrases();
   const copy = t(useStore().lang).sent;
   const [value, setValue] = useState(initial === null ? "" : String(initial));
   const [busy, setBusy] = useState(false);
@@ -85,7 +87,7 @@ function RevenueForm({
       </div>
       {error && (
         <p role="alert" className="mt-3 font-semibold text-alert">
-          {error}
+          {say(error)}
         </p>
       )}
     </form>
@@ -93,6 +95,7 @@ function RevenueForm({
 }
 
 export function SentCampaignScreen() {
+  const { say } = usePhrases();
   const { id } = useParams<{ id: string }>();
   const justSent = useSearchParams().get("sent") === "1";
   const { user, unread, refresh } = useSession();
@@ -122,7 +125,7 @@ export function SentCampaignScreen() {
         <div className={`${wrap} py-12`}>
           {error ? (
             <div role="alert">
-              <p className="text-lg font-bold">{error}</p>
+              <p className="text-lg font-bold">{say(error)}</p>
               <Link href="/campaigns" className={`${textLink} mt-4 inline-flex min-h-11 items-center`}>
                 {copy.back}
               </Link>
