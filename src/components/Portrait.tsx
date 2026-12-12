@@ -2,7 +2,7 @@
 // Every portrait shares one 300 x 380 canvas and is cut off at the bottom edge,
 // so it can stand on a card or shoulder to shoulder in a group shot.
 import { useId } from "react";
-import { LOOKS, PAPERS, type Look } from "@/data/looks";
+import { PAPERS, lookOf, type Look } from "@/data/looks";
 
 const INK = "#35102a";
 const SHADE = "rgb(70 12 48 / 0.16)";
@@ -16,14 +16,13 @@ const FACE = {
 const BODY = "M28 380C30 318 52 292 88 278L128 262C138 280 162 280 172 262L212 278C248 292 270 318 272 380Z";
 
 export function paperOf(id: string) {
-  return PAPERS[LOOKS[id]?.paper ?? "blush"];
+  return PAPERS[lookOf(id).paper];
 }
 
 /** The person only, on a transparent ground. Decorative: the name is always in text nearby. */
 export function Figure({ id, className = "" }: { id: string; className?: string }) {
   const uid = useId();
-  const look = LOOKS[id];
-  if (!look) return null;
+  const look = lookOf(id);
   const has = (e: NonNullable<Look["extras"]>[number]) => look.extras?.includes(e) ?? false;
   const accent = look.extraColor ?? INK;
   const face = FACE[look.face ?? "oval"];

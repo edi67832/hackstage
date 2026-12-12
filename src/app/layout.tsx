@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Darker_Grotesque, Hanken_Grotesk } from "next/font/google";
+import { SessionProvider } from "@/lib/session";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
 
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${casting.variable} ${text.variable} h-full`}>
       <body className="min-h-full">
-        <StoreProvider>{children}</StoreProvider>
+        <SessionProvider>
+          <StoreProvider>{children}</StoreProvider>
+        </SessionProvider>
       </body>
     </html>
   );
