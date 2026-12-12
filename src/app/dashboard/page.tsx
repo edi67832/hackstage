@@ -167,7 +167,7 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
           <h2 id="sponsorships" className="display text-[clamp(2.6rem,4.4vw,4rem)]">
             Sponsored opening slots
           </h2>
-          <Link href="/" className={button.quiet}>
+          <Link href="/events" className={button.quiet}>
             Browse live concerts
           </Link>
         </div>
@@ -175,7 +175,7 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
           <Empty
             text="Cover an emerging artist's opening fee at a Bucharest or Cluj concert in exchange for soundcheck content."
             action={
-              <Link href="/" className={textLink}>
+              <Link href="/events" className={textLink}>
                 Sponsor an opening slot →
               </Link>
             }

@@ -1,7 +1,7 @@
 "use client";
 
 // Projector-friendly Live Stage QR modal for interactive HackStage demos:
-// Judges scan the QR on their phones -> claim a demo ticket -> vote for an opening act,
+// Judges scan the QR on their phones -> log in -> claim a demo ticket -> vote for an opening act,
 // while this modal polls Supabase every 3 seconds and updates the live leaderboard in real time.
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +13,7 @@ import { CloseIcon } from "./ui";
 export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const ref = useRef<HTMLDialogElement>(null);
-  const [url, setUrl] = useState(() => (typeof window !== "undefined" ? window.location.origin : ""));
+  const [url, setUrl] = useState(() => (typeof window !== "undefined" ? `${window.location.origin}/events` : ""));
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   useEffect(() => {
@@ -74,7 +74,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
               Scan &amp; back the opening act live
             </h2>
             <p className="mt-1 text-sm text-soft">
-              1. Scan the QR on your phone · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer
+              1. Scan the QR on your phone and log in · 2. Grab a demo ticket · 3. Back a local artist to advise the organizer
               (final decision stays with the concert organizer &amp; scout).
             </p>
           </div>
@@ -109,7 +109,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
                 type="url"
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://your-app.vercel.app"
+                placeholder="https://your-app.vercel.app/events"
                 className="mt-1 block w-full rounded-lg border border-ink/20 bg-wall px-2.5 py-1.5 font-mono text-xs font-normal text-ink focus:border-ink focus:outline-none"
               />
             </label>

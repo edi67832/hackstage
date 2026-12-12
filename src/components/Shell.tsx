@@ -1,8 +1,8 @@
 "use client";
 
 // Page frame for the whole app (every screen needs an account):
-// - Artist / Creator: Artists, Dashboard, Offers, Studio.
-// - Business: Artists, Dashboard, Campaigns.
+// - Artist / Creator: Artists, Events, Dashboard, Offers, Studio.
+// - Business: Artists, Events, Dashboard, Campaigns.
 // - Developer only: compact mode switcher to preview Developer, Artist, Business, or Client.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +15,7 @@ import { Wordmark, wrap } from "./ui";
 
 export type Step =
   | "artists"
+  | "events"
   | "dashboard"
   | "brief"
   | "casting"
@@ -31,6 +32,7 @@ const CAMPAIGN_STEPS: Step[] = ["brief", "casting", "campaign", "campaigns"];
 const STUDIO_STEPS: Step[] = ["studio", "requests", "verify"];
 
 const ICONS = {
+  events: <path d="M4 7h16v12H4zM8 3v4M16 3v4M4 11h16" />,
   artists: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />,
   dashboard: <path d="M4 20V11M9.5 20V5M15 20v-7M20.5 20V8M3 20.5h18" />,
   campaigns: <path d="M4 10v4h3l9 5V5l-9 5H4zM19.5 9.5v5M8 14.5l1.5 5" />,
@@ -67,7 +69,10 @@ export function Shell({ current, role = "business", children }: { current: Step;
 
   const tabs: Tab[] = isDevFull
     ? [{ id: "verify", label: "Review Queue", href: "/dev", ready: true, active: current === "dev" }]
-    : [{ id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" }];
+    : [
+        { id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" },
+        { id: "events", label: copy.events, href: "/events", ready: true, active: current === "events" },
+      ];
   let subTabs: SubTab[] = [];
 
   const requestCount = Object.keys(scoutApplications).length;
