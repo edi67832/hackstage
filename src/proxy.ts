@@ -5,6 +5,8 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export function proxy(request: NextRequest) {
   const next = request.nextUrl.pathname;
+  // /events is public so fans and HackStage judges scanning the Live Stage QR can buy demo tickets & vote without logging in.
+  if (next === "/events") return NextResponse.next();
   if (request.cookies.has("cm_session")) {
     // Developer starts on /dev; signed-in artists and businesses start on their dashboard.
     const devMode = request.cookies.get("cm_dev_mode")?.value;

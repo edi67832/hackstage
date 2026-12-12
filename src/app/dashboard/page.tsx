@@ -108,6 +108,9 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
     .sort((a, b) => b.t.money - a.t.money || b.t.offers - a.t.offers);
   const spent = sum("spent");
   const revenue = sum("revenue");
+  const views = sum("views");
+  const cpm = views > 0 && spent > 0 ? spent / (views / 1000) : null;
+  const roiPct = spent > 0 && revenue > 0 ? Math.round(((revenue - spent) / spent) * 100) : null;
 
   return (
     <>
@@ -127,8 +130,22 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
 
       <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <Hero label={tr("Money spent")} value={euro(spent)} delta={prev && delta(spent, prev.spent, euro, prev.month, lang)} note={stats.committed > 0 ? tr("Plus {amount} promised right now to creators who haven't posted yet", { amount: euro(stats.committed) }) : tr("Paid when a creator's post goes live")} />
-        <Tile label={tr("Revenue")} value={euroCompact(revenue)} delta={prev && delta(revenue, prev.revenue, euroCompact, prev.month, lang)} note={spent > 0 && revenue > 0 ? tr("{x}× what you spent", { x: (revenue / spent).toFixed(1) }) : tr("Entered per campaign")} />
-        <Tile label={tr("Views from paid posts")} value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month, lang)} />
+        <Tile
+          label={tr("Revenue")}
+          value={euroCompact(revenue)}
+          delta={prev && delta(revenue, prev.revenue, euroCompact, prev.month, lang)}
+          note={
+            spent > 0 && revenue > 0 && roiPct !== null
+              ? `${tr("{x}× what you spent", { x: (revenue / spent).toFixed(1) })} (${roiPct >= 0 ? "+" : ""}${roiPct}% ROI)`
+              : tr("Entered per campaign")
+          }
+        />
+        <Tile
+          label={tr("Views from paid posts")}
+          value={compact(views)}
+          delta={prev && delta(views, prev.views, compact, prev.month, lang)}
+          note={cpm !== null ? `€${cpm.toFixed(2)} CPM / 1K · vs ~€18 avg` : undefined}
+        />
         <Tile label={tr("Creators you worked with")} value={String(creators.length)} note={tr("Sent at least one offer")} />
       </section>
 

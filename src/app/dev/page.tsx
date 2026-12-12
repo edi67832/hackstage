@@ -10,8 +10,10 @@ import { euro, formatFollowers } from "@/lib/format";
 import { usePhrases, type Phrase } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import { post } from "@/lib/store";
+import type { DevOpenerEventSummary } from "@/app/api/dev/openers/route";
 import type { VerificationRequest, VerificationRequestStatus } from "@/lib/types";
 
+type Tab = "verification" | "openers";
 type Filter = "pending" | "approved" | "rejected" | "all";
 
 const NONE: Record<Filter, Phrase> = {
@@ -21,21 +23,44 @@ const NONE: Record<Filter, Phrase> = {
   all: "No verification requests",
 };
 
+type DevOpenersPayload = {
+  events: DevOpenerEventSummary[];
+  totalVotes: number;
+  totalTickets: number;
+};
+
 export default function DevReviewQueuePage() {
   const { tr, rich, say } = usePhrases();
   const { user } = useSession();
+  const [tab, setTab] = useState<Tab>("verification");
   const [requests, setRequests] = useState<VerificationRequest[] | null>(null);
+  const [openers, setOpeners] = useState<DevOpenersPayload | null>(null);
+  const [livePoll, setLivePoll] = useState(false);
   const [filter, setFilter] = useState<Filter>("pending");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [busyOpenerKey, setBusyOpenerKey] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     setError("");
     try {
-      const { requests } = await getJson<{ requests: VerificationRequest[] }>("/api/verification-requests");
-      setRequests(requests);
+      const [reqData, openerData] = await Promise.all([
+        getJson<{ requests: VerificationRequest[] }>("/api/verification-requests"),
+        getJson<DevOpenersPayload>("/api/dev/openers"),
+      ]);
+      setRequests(reqData.requests);
+      setOpeners(openerData);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load verification requests.");
+      setError(e instanceof Error ? e.message : "Could not load developer queue.");
+    }
+  }, []);
+
+  const refreshOpeners = useCallback(async () => {
+    try {
+      const openerData = await getJson<DevOpenersPayload>("/api/dev/openers");
+      setOpeners(openerData);
+    } catch {
+      // ignore transient poll errors
     }
   }, []);
 
@@ -44,6 +69,12 @@ export default function DevReviewQueuePage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch queue once for developer
     load();
   }, [user?.isDeveloper, load]);
+
+  useEffect(() => {
+    if (!user?.isDeveloper || !livePoll || tab !== "openers") return;
+    const id = setInterval(refreshOpeners, 5000);
+    return () => clearInterval(id);
+  }, [user?.isDeveloper, livePoll, tab, refreshOpeners]);
 
   async function decide(id: string, action: "approve" | "reject") {
     setBusyId(id);
@@ -55,6 +86,39 @@ export default function DevReviewQueuePage() {
       setError(e instanceof Error ? e.message : "Could not save decision.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function confirmOpener(eventId: string, nomineeId: string) {
+    const key = `${eventId}:${nomineeId}`;
+    setBusyOpenerKey(key);
+    setError("");
+    try {
+      const data = await post<DevOpenersPayload>("/api/dev/openers", { eventId, nomineeId });
+      setOpeners({ events: data.events, totalVotes: data.totalVotes, totalTickets: data.totalTickets });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not confirm opening act.");
+    } finally {
+      setBusyOpenerKey(null);
+    }
+  }
+
+  async function clearOpener(eventId: string) {
+    setBusyOpenerKey(`${eventId}:clear`);
+    setError("");
+    try {
+      const res = await fetch("/api/dev/openers", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ eventId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || "Could not clear confirmed opening act.");
+      setOpeners({ events: data.events, totalVotes: data.totalVotes, totalTickets: data.totalTickets });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not clear confirmed opening act.");
+    } finally {
+      setBusyOpenerKey(null);
     }
   }
 
@@ -86,32 +150,65 @@ export default function DevReviewQueuePage() {
             <span className="inline-flex rounded-full bg-ink px-3 py-1 text-xs font-bold text-key">
               {tr("DEVELOPER MODERATION · MANUAL GREEN LIGHT")}
             </span>
-            <h1 className="display mt-3 text-[clamp(2.8rem,5.8vw,4.8rem)]">{tr("Creator verification queue")}</h1>
+            <h1 className="display mt-3 text-[clamp(2.8rem,5.8vw,4.8rem)]">
+              {tab === "verification" ? tr("Creator verification queue") : "Live opener leaderboard"}
+            </h1>
             <p className="mt-2 max-w-[62ch] text-soft">
-              {rich(
-                "Every creator signup runs through the automated AI pre-check first, then lands here with a verification Link Tree. Accounts are created **only** after you click Approve.",
+              {tab === "verification" ? (
+                rich(
+                  "Every creator signup runs through the automated AI pre-check first, then lands here with a verification Link Tree. Accounts are created **only** after you click Approve.",
+                )
+              ) : (
+                <>
+                  Real-time ticket-backed fan votes alongside verified artist scout pitches. Click{" "}
+                  <strong>Confirm Opening Act</strong> to lock an artist onto the live concert lineup on{" "}
+                  <strong>/events</strong>.
+                </>
               )}
             </p>
           </div>
-          <button type="button" onClick={load} className={button.quiet}>
-            {tr("Refresh queue")}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {tab === "openers" && (
+              <button
+                type="button"
+                onClick={() => setLivePoll((v) => !v)}
+                className={`rounded-full px-4 py-2 text-xs font-bold transition-colors ${
+                  livePoll ? "bg-key text-ink" : "border border-line bg-wall text-ink hover:bg-floor"
+                }`}
+              >
+                {livePoll ? "● Live auto-refresh (5s)" : "Enable live auto-refresh"}
+              </button>
+            )}
+            <button type="button" onClick={load} className={button.quiet}>
+              {tr("Refresh queue")}
+            </button>
+          </div>
         </div>
 
-        {/* Filter pills */}
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label={tr("Filter verification requests")}>
-          {(["pending", "approved", "rejected", "all"] as Filter[]).map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setFilter(f)}
-              className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors first-letter:uppercase ${
-                filter === f ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line/70"
-              }`}
-            >
-              {tr(f)} ({counts[f]})
-            </button>
-          ))}
+        {/* Primary section tabs */}
+        <div className="mt-6 flex flex-wrap gap-2 border-b border-line pb-4" role="tablist" aria-label="Developer sections">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "verification"}
+            onClick={() => setTab("verification")}
+            className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors ${
+              tab === "verification" ? "bg-ink text-key" : "bg-floor text-ink hover:bg-line/70"
+            }`}
+          >
+            Verification queue ({counts.pending} {tr("pending")})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "openers"}
+            onClick={() => setTab("openers")}
+            className={`rounded-full px-5 py-2.5 text-sm font-bold transition-colors ${
+              tab === "openers" ? "bg-ink text-key" : "bg-floor text-ink hover:bg-line/70"
+            }`}
+          >
+            Live opener leaderboard ({openers?.totalVotes ?? 0} votes)
+          </button>
         </div>
 
         {error && (
@@ -120,16 +217,34 @@ export default function DevReviewQueuePage() {
           </p>
         )}
 
-        {!requests && !error && <div role="status" className="mt-8 h-48 animate-pulse rounded-2xl bg-floor" />}
+        {tab === "verification" && (
+          <>
+            {/* Filter pills */}
+            <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label={tr("Filter verification requests")}>
+              {(["pending", "approved", "rejected", "all"] as Filter[]).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilter(f)}
+                  className={`rounded-full px-4 py-2 text-sm font-semibold transition-colors first-letter:uppercase ${
+                    filter === f ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line/70"
+                  }`}
+                >
+                  {tr(f)} ({counts[f]})
+                </button>
+              ))}
+            </div>
 
-        {requests && visible.length === 0 && (
-          <div className="mt-8 rounded-2xl border border-dashed border-line bg-floor/50 p-10 text-center">
-            <p className="text-lg font-bold">{tr(NONE[filter])}</p>
-            <p className="mt-1 text-sm text-soft">{tr("New creator signups from /signup will appear here automatically.")}</p>
-          </div>
-        )}
+            {!requests && !error && <div role="status" className="mt-8 h-48 animate-pulse rounded-2xl bg-floor" />}
 
-        <div className="mt-8 space-y-6">
+            {requests && visible.length === 0 && (
+              <div className="mt-8 rounded-2xl border border-dashed border-line bg-floor/50 p-10 text-center">
+                <p className="text-lg font-bold">{tr(NONE[filter])}</p>
+                <p className="mt-1 text-sm text-soft">{tr("New creator signups from /signup will appear here automatically.")}</p>
+              </div>
+            )}
+
+            <div className="mt-8 space-y-6">
           {visible.map((req) => (
             <article key={req.id} className="overflow-hidden rounded-2xl border-2 border-line bg-wall">
               {/* Header row */}
@@ -267,7 +382,155 @@ export default function DevReviewQueuePage() {
               </div>
             </article>
           ))}
-        </div>
+            </div>
+          </>
+        )}
+
+        {tab === "openers" && (
+          <div className="mt-8 space-y-6">
+            {!openers && !error && <div role="status" className="h-48 animate-pulse rounded-2xl bg-floor" />}
+            {openers && (
+              <>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-line bg-wall p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-soft">Total Fan Votes</p>
+                    <p className="display mt-1 text-4xl tabular-nums">{openers.totalVotes}</p>
+                  </div>
+                  <div className="rounded-2xl border border-line bg-wall p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-soft">Ticket Orders Issued</p>
+                    <p className="display mt-1 text-4xl tabular-nums">{openers.totalTickets}</p>
+                  </div>
+                  <div className="rounded-2xl border border-line bg-wall p-4">
+                    <p className="text-xs font-bold uppercase tracking-wide text-soft">Confirmed Openers</p>
+                    <p className="display mt-1 text-4xl tabular-nums">
+                      {openers.events.filter((e) => Boolean(e.confirmedOpener)).length} / {openers.events.length}
+                    </p>
+                  </div>
+                </div>
+
+                {openers.events.map((ev) => (
+                  <article key={ev.eventId} className="overflow-hidden rounded-2xl border-2 border-line bg-wall">
+                    <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line bg-floor/50 p-5 md:p-6">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-ink px-3 py-0.5 text-xs font-bold text-key">
+                            {ev.slotMode === "voting" ? "FAN-VOTED SLOT" : "SPONSORED SLOT"}
+                          </span>
+                          <span className="text-xs font-semibold text-soft">
+                            {ev.venue} · {ev.city} · {ev.date}
+                          </span>
+                        </div>
+                        <h2 className="display mt-2 text-4xl">{ev.title}</h2>
+                        <p className="mt-1 text-xs text-soft">
+                          Scout: <strong className="text-ink">{ev.scoutName}</strong> · Slot fee:{" "}
+                          <strong className="text-ink">{euro(ev.feeEur)}</strong> ·{" "}
+                          <strong className="text-ink tabular-nums">{ev.ticketCount}</strong> tickets ·{" "}
+                          <strong className="text-ink tabular-nums">{ev.totalVotes}</strong> votes
+                        </p>
+                      </div>
+
+                      {ev.confirmedOpener ? (
+                        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-key px-4 py-3 text-xs">
+                          <div>
+                            <p className="font-bold uppercase tracking-wide">Confirmed Opening Act</p>
+                            <p className="mt-0.5 text-sm font-black">{ev.confirmedOpener.name}</p>
+                            <p className="text-ink/80">{ev.confirmedOpener.specialization}</p>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={busyOpenerKey === `${ev.eventId}:clear`}
+                            onClick={() => clearOpener(ev.eventId)}
+                            className="rounded-full bg-ink px-3 py-1.5 text-xs font-bold text-white hover:bg-ink/85"
+                          >
+                            {busyOpenerKey === `${ev.eventId}:clear` ? "Clearing…" : "Clear"}
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="rounded-full border border-dashed border-ink/30 px-3 py-1 text-xs font-bold text-soft">
+                          No opener locked yet
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="divide-y divide-line p-5 md:p-6">
+                      {ev.candidates.map((cand, idx) => {
+                        const pct = ev.totalVotes > 0 ? Math.round((cand.votes / ev.totalVotes) * 100) : 0;
+                        const isConfirmed = ev.confirmedOpener?.id === cand.id;
+                        const btnKey = `${ev.eventId}:${cand.id}`;
+                        return (
+                          <div
+                            key={cand.id}
+                            className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 md:flex-row md:items-center md:justify-between"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="inline-flex size-6 items-center justify-center rounded-full bg-floor text-xs font-black tabular-nums">
+                                  #{idx + 1}
+                                </span>
+                                <p className="font-bold text-ink">{cand.name}</p>
+                                <span className="text-xs text-soft">{cand.handle}</span>
+                                <span className="rounded-full bg-floor px-2.5 py-0.5 text-[11px] font-semibold">
+                                  {cand.specialization} · {cand.city}
+                                </span>
+                                {cand.fromStudio && (
+                                  <span className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-bold text-key">
+                                    Studio Pitch{typeof cand.fitScore === "number" ? ` · Fit ${cand.fitScore}%` : ""}
+                                  </span>
+                                )}
+                                {isConfirmed && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-key px-2.5 py-0.5 text-[11px] font-bold text-ink">
+                                    <CheckIcon className="size-3" /> Confirmed on /events
+                                  </span>
+                                )}
+                              </div>
+
+                              {cand.pitch && (
+                                <p className="mt-2 rounded-lg bg-floor/70 p-2.5 text-xs text-soft">
+                                  <strong className="text-ink">Scout pitch:</strong> {cand.pitch}
+                                </p>
+                              )}
+
+                              {ev.slotMode === "voting" && (
+                                <div className="mt-2.5 flex items-center gap-3">
+                                  <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-floor">
+                                    <div
+                                      className={`h-full rounded-full transition-all ${
+                                        isConfirmed ? "bg-key" : "bg-ink"
+                                      }`}
+                                      style={{ width: `${Math.max(pct, cand.votes > 0 ? 6 : 0)}%` }}
+                                    />
+                                  </div>
+                                  <span className="w-24 text-right text-xs font-bold tabular-nums">
+                                    {cand.votes} {cand.votes === 1 ? "vote" : "votes"} ({pct}%)
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="shrink-0">
+                              <button
+                                type="button"
+                                disabled={isConfirmed || busyOpenerKey === btnKey}
+                                onClick={() => confirmOpener(ev.eventId, cand.id)}
+                                className={isConfirmed ? `${button.quiet} text-xs opacity-60` : `${button.primary} text-xs`}
+                              >
+                                {isConfirmed
+                                  ? "Confirmed"
+                                  : busyOpenerKey === btnKey
+                                    ? "Confirming…"
+                                    : "Confirm Opening Act"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </article>
+                ))}
+              </>
+            )}
+          </div>
+        )}
       </div>
     </Shell>
   );

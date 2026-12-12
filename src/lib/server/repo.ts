@@ -23,7 +23,7 @@ import type {
   VerifiedArtistProfile,
 } from "@/lib/types";
 import type { Interest, Vibe } from "@/lib/vocab";
-import { runBotVerification, type VerificationInput } from "./bot-verify";
+import { runBotVerification, runBotVerificationWithAI, type VerificationInput } from "./bot-verify";
 import { DEMO_BUSINESSES, buildHistory } from "./history";
 import { hashPassword } from "./password";
 import { getSupabaseAdmin } from "./supabase";
@@ -1089,20 +1089,154 @@ export async function updateScoutApplicationStatus(
   return row ? toScoutApplication(row as ScoutApplicationRow) : null;
 }
 
+export type ConfirmedOpener = {
+  id: string;
+  name: string;
+  specialization: string;
+  confirmedAt: string;
+};
+
+const CONFIRMED_OPENERS_KEY = "confirmed_openers";
+
+export async function getConfirmedOpeners(): Promise<Record<string, ConfirmedOpener>> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const row = assertOk(
+    await sb.from("app_meta").select("value").eq("key", CONFIRMED_OPENERS_KEY).maybeSingle(),
+    "getConfirmedOpeners",
+  ) as { value: string } | null;
+  if (!row?.value) return {};
+  try {
+    const parsed = JSON.parse(row.value);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, ConfirmedOpener>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function confirmOpeningAct(
+  eventId: string,
+  opener: { id: string; name: string; specialization: string },
+): Promise<ConfirmedOpener> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const current = await getConfirmedOpeners();
+  const entry: ConfirmedOpener = {
+    id: opener.id,
+    name: opener.name,
+    specialization: opener.specialization,
+    confirmedAt: new Date().toISOString(),
+  };
+  current[eventId] = entry;
+  assertOk(
+    await sb
+      .from("app_meta")
+      .upsert({ key: CONFIRMED_OPENERS_KEY, value: JSON.stringify(current) }, { onConflict: "key" }),
+    "confirmOpeningAct_meta",
+  );
+  if (opener.id.startsWith("studio-")) {
+    const userId = opener.id.slice("studio-".length);
+    await sb
+      .from("scout_applications")
+      .update({ status: "accepted" })
+      .eq("user_id", userId)
+      .eq("event_id", eventId);
+  }
+  return entry;
+}
+
+export async function clearConfirmedOpeningAct(eventId: string): Promise<void> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const current = await getConfirmedOpeners();
+  const prev = current[eventId];
+  if (!prev) return;
+  delete current[eventId];
+  assertOk(
+    await sb
+      .from("app_meta")
+      .upsert({ key: CONFIRMED_OPENERS_KEY, value: JSON.stringify(current) }, { onConflict: "key" }),
+    "clearConfirmedOpeningAct_meta",
+  );
+  if (prev.id.startsWith("studio-")) {
+    const userId = prev.id.slice("studio-".length);
+    await sb
+      .from("scout_applications")
+      .update({ status: "requested" })
+      .eq("user_id", userId)
+      .eq("event_id", eventId);
+  }
+}
+
+export type DevScoutPitch = {
+  nomineeId: string;
+  userId: string;
+  eventId: string;
+  pitch: string;
+  fitScore: number;
+  scoutVerdict: string;
+  status: ScoutApplicationStatus;
+  submittedAt: string;
+  attachedProfile: ScoutApplication["attachedProfile"];
+};
+
+export async function listAllScoutPitchesByEvent(): Promise<Record<string, DevScoutPitch[]>> {
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const rows =
+    assertOk(
+      await sb
+        .from("scout_applications")
+        .select("user_id, event_id, pitch, fit_score, scout_verdict, status, submitted_at, attached_profile")
+        .neq("status", "declined")
+        .order("created_at", { ascending: false }),
+      "listAllScoutPitchesByEvent",
+    ) ?? [];
+  const out: Record<string, DevScoutPitch[]> = {};
+  for (const r of rows as {
+    user_id: string;
+    event_id: string;
+    pitch: string;
+    fit_score: number;
+    scout_verdict: string;
+    status: ScoutApplicationStatus;
+    submitted_at: string;
+    attached_profile: ScoutApplication["attachedProfile"];
+  }[]) {
+    const list = (out[r.event_id] ??= []);
+    list.push({
+      nomineeId: `studio-${r.user_id}`,
+      userId: r.user_id,
+      eventId: r.event_id,
+      pitch: r.pitch,
+      fitScore: r.fit_score,
+      scoutVerdict: r.scout_verdict,
+      status: r.status,
+      submittedAt: r.submitted_at,
+      attachedProfile: r.attached_profile,
+    });
+  }
+  return out;
+}
+
 export async function listAcceptedOpeningActs(): Promise<
   Record<string, { id: string; name: string; specialization: string }[]>
 > {
   await ensureSeeded();
   const sb = getSupabaseAdmin();
-  const rows =
-    assertOk(
-      await sb.from("scout_applications").select("user_id, event_id, attached_profile").eq("status", "accepted"),
-      "listAcceptedOpeningActs",
-    ) ?? [];
+  const [rows, confirmed] = await Promise.all([
+    sb.from("scout_applications").select("user_id, event_id, attached_profile").eq("status", "accepted"),
+    getConfirmedOpeners(),
+  ]);
+  const acceptedRows = assertOk(rows, "listAcceptedOpeningActs") ?? [];
   const out: Record<string, { id: string; name: string; specialization: string }[]> = {};
-  for (const r of rows as { user_id: string; event_id: string; attached_profile: ScoutApplication["attachedProfile"] }[]) {
+  for (const [eventId, entry] of Object.entries(confirmed)) {
+    out[eventId] = [{ id: entry.id, name: entry.name, specialization: entry.specialization }];
+  }
+  for (const r of acceptedRows as { user_id: string; event_id: string; attached_profile: ScoutApplication["attachedProfile"] }[]) {
     const list = (out[r.event_id] ??= []);
-    if (!list.some((x) => x.id === r.user_id)) {
+    const studioId = `studio-${r.user_id}`;
+    if (!list.some((x) => x.id === r.user_id || x.id === studioId || x.name.toLowerCase() === r.attached_profile.name.toLowerCase())) {
       list.push({
         id: r.user_id,
         name: r.attached_profile.name,
@@ -1419,7 +1553,7 @@ export async function createVerificationRequest(
     bio: data.bio,
     vibe: data.vibe,
     interests: data.interests,
-    botReport: runBotVerification(data),
+    botReport: await runBotVerificationWithAI(data),
     status: "pending",
     createdAt: new Date().toISOString(),
     reviewedAt: null,
