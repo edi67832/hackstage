@@ -3,7 +3,7 @@
 // One measure over the last six months, as columns. One series, so no legend: the title says what it is.
 // The selected month is in ink, the rest in a lighter step of the same hue (validated: 3.4:1 on white).
 // Each column is a button: hover or focus shows its value, a click selects that month.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { monthName } from "@/lib/format";
 import { usePhrases } from "@/lib/phrases";
 
@@ -24,6 +24,7 @@ export function MonthBars({
   axis,
   selected,
   onSelect,
+  i = 0,
 }: {
   title: string;
   data: { month: string; value: number }[];
@@ -34,9 +35,19 @@ export function MonthBars({
   /** Months currently in the filter. */
   selected: string[];
   onSelect: (month: string) => void;
+  /** Order on the page: the chart rises after the ones before it, then its columns grow. */
+  i?: number;
 }) {
   const { lang, tr } = usePhrases();
   const [hover, setHover] = useState<string | null>(null);
+  // The entrance delays are only for the first appearance. After that, a value label
+  // shown by clicking a month must appear right away.
+  const [entered, setEntered] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setEntered(true), i * 90 + 380 + data.length * 70 + 900);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on first render
+  }, []);
   const max = Math.max(...data.map((d) => d.value), 0);
   const top = niceMax(max);
   const ticks = [0, top / 2, top];
@@ -46,7 +57,7 @@ export function MonthBars({
   const single = selected.length === 1;
 
   return (
-    <figure className="rounded-xl bg-floor p-4 md:p-5">
+    <figure className="rise rounded-xl bg-floor p-4 md:p-5" style={{ ["--i" as string]: i }}>
       <figcaption className="font-semibold">{title}</figcaption>
       <div className="relative mt-3">
         <svg viewBox={`0 0 ${W} ${H + 22}`} className="block w-full overflow-visible" role="img" aria-label={tr("{title} by month", { title })}>
@@ -58,16 +69,31 @@ export function MonthBars({
               </text>
             </g>
           ))}
-          {data.map((d, i) => {
+          {data.map((d, index) => {
             const on = selected.includes(d.month);
             const h = H - y(d.value);
-            const x = PAD_LEFT + slot * i + (slot - BAR) / 2;
+            const x = PAD_LEFT + slot * index + (slot - BAR) / 2;
             return (
               <g key={d.month}>
-                {d.value > 0 && <path d={columnPath(x, y(d.value), BAR, h)} fill={on ? ON : OFF} opacity={hover && hover !== d.month ? 0.75 : 1} />}
+                {d.value > 0 && (
+                  <path
+                    d={columnPath(x, y(d.value), BAR, h)}
+                    fill={on ? ON : OFF}
+                    opacity={hover && hover !== d.month ? 0.75 : 1}
+                    className="bar-grow"
+                    // Starts once the chart has risen, then left to right.
+                    style={{ animationDelay: `${i * 90 + 380 + index * 70}ms` }}
+                  />
+                )}
                 {/* Only the selected month is labelled at its cap; the rest are on hover, the axis and the table. */}
                 {single && on && (
-                  <text x={x + BAR / 2} y={y(d.value) - 5} textAnchor="middle" className="fill-ink text-[10px] font-semibold">
+                  <text
+                    x={x + BAR / 2}
+                    y={y(d.value) - 5}
+                    textAnchor="middle"
+                    className="bar-label fill-ink text-[10px] font-semibold"
+                    style={entered ? { animation: "none" } : { animationDelay: `${i * 90 + 380 + index * 70 + 520}ms` }}
+                  >
                     {format(d.value)}
                   </text>
                 )}

@@ -27,7 +27,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     try {
       const res = await fetch("/api/auth/me", { cache: "no-store" });
       const json = await res.json();
-      setUser(json.user ?? null);
+      const next: SessionUser | null = json.user ?? null;
+      // Keep the same object when nothing changed: pages load their data whenever `user`
+      // changes, so a fresh copy every poll made them all refetch every few seconds.
+      setUser((prev) => (prev && next && JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
       setUnread(json.unread ?? 0);
     } catch {
       // Offline for a moment: keep what we had.

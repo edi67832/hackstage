@@ -95,6 +95,79 @@ summary {
   }
 }
 
+/* Hover tilt (see lib/use-tilt.ts): leans toward the mouse, lifts, and catches a glare. */
+.tilt {
+  position: relative;
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--lift, 1));
+  transition:
+    transform 520ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 320ms ease;
+}
+.tilt[data-tilting],
+.tilt:focus-visible {
+  --lift: 1.025;
+  box-shadow: 0 22px 44px -22px rgb(11 31 58 / 0.4);
+}
+.tilt[data-tilting] {
+  /* Follow the mouse closely while moving; ease back slowly on leave. */
+  transition:
+    transform 140ms ease-out,
+    box-shadow 320ms ease;
+}
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 50%), rgb(255 255 255 / 0.16), transparent 60%);
+  opacity: 0;
+  transition: opacity 320ms ease;
+}
+.tilt[data-tilting]::after {
+  opacity: 1;
+}
+
+/* Dashboard: each block rises out of the ground, one after another (--i sets the order).
+   It animates `translate`, not `transform`, so it never fights the hover tilt. */
+@keyframes rise {
+  from {
+    translate: 0 48px;
+    clip-path: inset(100% 0 0 0);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+}
+.rise {
+  animation: rise 720ms cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 90ms);
+}
+
+/* Chart columns grow up from the baseline, left to right. */
+@keyframes bar-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+.bar-grow {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: bar-grow 760ms cubic-bezier(0.2, 0.9, 0.25, 1.05) backwards;
+}
+
+/* A column's value label appears once the column has grown. */
+@keyframes bar-label {
+  from {
+    opacity: 0;
+  }
+}
+.bar-label {
+  animation: bar-label 300ms ease-out backwards;
+}
+
 /* Entrance animations */
 @keyframes step-up {
   from {

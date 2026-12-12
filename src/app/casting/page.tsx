@@ -18,6 +18,7 @@ import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
 import type { Match, MatchResult } from "@/lib/types";
 import { useLooks } from "@/lib/looks";
+import { useTilt } from "@/lib/use-tilt";
 
 const MAX_PICKS = 5;
 type Sort = "fit" | "followers";
@@ -242,13 +243,16 @@ function CompCard({
   const c = match.creator;
   const copy = t(lang).casting;
   const low = match.fit < CUT_LINE;
+  const { ref: tiltRef, handlers: tiltHandlers } = useTilt<HTMLDivElement>(lead ? 4 : 7);
   return (
     <article
+      {...tiltHandlers}
       className={`group relative flex flex-col ${lead ? "col-span-2 md:row-span-2" : ""}`}
       style={{ viewTransitionName: `card-${c.id}` }}
     >
       <div
-        className={`relative overflow-hidden rounded-md ${lead ? "min-h-[min(112vw,26rem)] flex-1" : "aspect-[4/5]"} ${
+        ref={tiltRef}
+        className={`tilt overflow-hidden rounded-md ${lead ? "min-h-[min(112vw,26rem)] flex-1" : "aspect-[4/5]"} ${
           picked ? "outline-[5px] outline-key" : ""
         }`}
         style={{ background: low ? "#d9d3d9" : paperOf(c.id) }}
