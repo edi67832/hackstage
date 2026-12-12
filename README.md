@@ -6,16 +6,15 @@ CREATORMATCH helps brands find the right content creators without hours of searc
 
 ## How it works
 
-Events and artists are open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
+Every screen needs an account. Visitors start on the login page (`/login`, or `/signup` to make an account), and an account is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
 
-**Open to everyone**
+**Both sides**
 
 | Screen | Address | What happens |
 |---|---|---|
-| Events | `/` | Concerts with line-ups, artist ratings and demo tickets. |
-| Artists | `/artists` | The cast with their ratings, reviews and stage setup. |
+| Creators | `/creators` | The cast with their ratings, reviews and stage setup. |
 
-Tickets, artist verification and pitches to scouts are kept in the browser tab, not in the account. Logging out clears them.
+Creator verification and pitches to scouts are kept in the browser tab, not in the account. Logging out clears them.
 
 **Dashboards**
 
@@ -50,7 +49,7 @@ How the numbers get in: after accepting, a creator opens the offer and clicks **
 
 **Language**
 
-The EN/RO switch covers the menu, the brief, casting, campaigns and offers. Events, artists, the studio, dashboards, profile and login are still English only. The texts are in `src/lib/i18n.ts`.
+The EN/RO switch covers the menu, the brief, casting, campaigns and offers. The creators page, the studio, dashboards, profile and login are still English only. The texts are in `src/lib/i18n.ts`.
 
 The 20 seeded creators are fictional, and so are their numbers.
 

@@ -2,7 +2,7 @@
 
 // Kept in sessionStorage so a refresh mid-pitch doesn't lose anything:
 // - the business's draft in progress (brief, casting, picks, plan),
-// - the stage side: tickets, the artist verification and pitches to scouts.
+// - the stage side: tickets, the creator verification and pitches to scouts.
 // Accounts, sent campaigns and offers live on the server (see lib/session.tsx).
 // The language is remembered on the device (localStorage), whoever is signed in.
 // Logging in or out clears what belongs to an account, so two accounts in one tab never share it.
@@ -19,37 +19,36 @@ import type {
   ScoutApplication,
   ScoutApplicationStatus,
   TicketOrder,
-  VerifiedArtistProfile,
+  VerifiedCreatorProfile,
 } from "./types";
 
-export const DEV_PROFILE: VerifiedArtistProfile = {
+export const DEV_PROFILE: VerifiedCreatorProfile = {
   id: "dev-regelestn",
   name: "Regele STN",
   handle: "@regelestn",
-  specialization: "Developer · Full Artist & Scout Access",
+  specialization: "Developer · Full Creator & Scout Access",
   setup: "Solo",
   city: "Bucharest",
-  spotifyUrl: "https://open.spotify.com/artist/regelestn",
   spotifyListeners: 125000,
-  localBuzz: "CreatorMatch Developer Account — full access across Artist, Business & Client views",
+  localBuzz: "CreatorMatch Developer Account — full access across Creator, Business & Client views",
   demoTitle: "Dev Session (Live)",
   vibe: ["authentic", "energetic", "bold"],
   interests: ["music", "pop", "festivals"],
   fee: 500,
-  bio: "Developer account with full access to Events, Artist Studio, and Business Campaigns.",
+  bio: "Developer account with full access to Events, Creator Studio, and Business Campaigns.",
   verifiedAt: "Developer Account",
 };
 
 type State = {
-  /** Set by /verify. Only signed-in users can verify, and it unlocks the Artist Studio. */
-  verifiedProfile: VerifiedArtistProfile | null;
+  /** Set by /verify. Only signed-in users can verify, and it unlocks the Creator Studio. */
+  verifiedProfile: VerifiedCreatorProfile | null;
   cart: CartItem[];
   tickets: TicketOrder[];
   /** Keyed by eventId */
   scoutApplications: Record<string, ScoutApplication>;
   /** Keyed by eventId -> list of extra accepted opening act names/ids */
   acceptedOpeningActs: Record<string, { id: string; name: string; specialization: string }[]>;
-  /** Public business announcements (shared across Business & Artist views). */
+  /** Public business announcements (shared across Business & Creator views). */
   publicAnnouncements: PublicAnnouncement[];
   // The business draft: Brief -> Casting -> Campaign.
   briefText: string;
@@ -80,7 +79,7 @@ export const CLEAR_RESULTS = {
   campaign: null,
 } satisfies Partial<State>;
 
-const KEY = "creatormatch:v4";
+const KEY = "creatormatch:v6";
 const LANG_KEY = "creatormatch:lang";
 
 type Store = State & {
@@ -96,7 +95,7 @@ type Store = State & {
   removeFromCart: (eventId: string) => void;
   checkoutCart: () => TicketOrder[];
   buyTickets: (eventId: string, quantity: number, priceEur: number) => TicketOrder;
-  completeVerification: (profile: VerifiedArtistProfile) => void;
+  completeVerification: (profile: VerifiedCreatorProfile) => void;
   saveScoutApplication: (app: ScoutApplication) => void;
   respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => void;
   publishAnnouncement: (brief: Brief, description: string, postedBy: string) => PublicAnnouncement;
@@ -203,7 +202,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return order;
   }, []);
 
-  const completeVerification = useCallback((profile: VerifiedArtistProfile) => {
+  const completeVerification = useCallback((profile: VerifiedCreatorProfile) => {
     setState((s) => ({ ...s, verifiedProfile: profile }));
   }, []);
 
@@ -255,7 +254,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       postedBy,
       postedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
       privateInvites: [],
-      artistResponses: [],
+      creatorResponses: [],
     };
     setState((s) => ({
       ...s,
@@ -286,10 +285,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ...s,
         publicAnnouncements: s.publicAnnouncements.map((ann) => {
           if (ann.id !== announcementId) return ann;
-          const others = ann.artistResponses.filter((r) => r.artistId !== response.artistId);
+          const others = ann.creatorResponses.filter((r) => r.creatorId !== response.creatorId);
           return {
             ...ann,
-            artistResponses: [{ ...response, sentAt }, ...others],
+            creatorResponses: [{ ...response, sentAt }, ...others],
           };
         }),
       }));

@@ -1,5 +1,5 @@
 // Live concerts and events (the iabilet-style client catalog),
-// linked to headliners and open scout slots for verified emerging artists.
+// linked to headliners and open scout slots for verified emerging creators.
 import { PAPERS } from "./looks";
 import type { EventItem } from "@/lib/types";
 
@@ -20,7 +20,7 @@ export const EVENTS: EventItem[] = [
     openingActIds: ["lucas-florea"],
     backdrop: PAPERS.sky,
     description:
-      "Late-night electronic showcase in the heart of Bucharest. Custom analog sound system, live visuals, and one open warm-up slot scouted from verified emerging artists.",
+      "Late-night electronic showcase in the heart of Bucharest. Custom analog sound system, live visuals, and one open warm-up slot scouted from verified emerging creators.",
     scoutSlot: {
       scoutName: "Andrei Vasile",
       scoutTeam: "David Radu's Touring Team",
@@ -56,7 +56,7 @@ export const EVENTS: EventItem[] = [
     openingActIds: [],
     backdrop: PAPERS.blush,
     description:
-      "An intimate winter concert celebrating songwriter-driven pop and guitar arrangements. Bianca's scout is actively interviewing a verified emerging artist to open the night.",
+      "An intimate winter concert celebrating songwriter-driven pop and guitar arrangements. Bianca's scout is actively interviewing a verified emerging creator to open the night.",
     scoutSlot: {
       scoutName: "Elena Muresan",
       scoutTeam: "Bianca Neagu Management",
@@ -92,7 +92,7 @@ export const EVENTS: EventItem[] = [
     openingActIds: ["rares-costache"],
     backdrop: PAPERS.coral,
     description:
-      "High-energy hip-hop headline show with live drums and guest verses. Vlad's scout always reserves one main-stage opening slot for a hungry new artist from the underground.",
+      "High-energy hip-hop headline show with live drums and guest verses. Vlad's scout always reserves one main-stage opening slot for a hungry new creator from the underground.",
     scoutSlot: {
       scoutName: "Radu Petrescu",
       scoutTeam: "Valul Nou / Vlad Munteanu Camp",
@@ -139,7 +139,7 @@ export const EVENTS: EventItem[] = [
       setLength: "35 minutes (20:15 – 20:50)",
       requirements: [
         "High-energy live performance suited for a young student/festival crowd",
-        "Verified artist profile with at least one live clip or Spotify release",
+        "Verified creator profile with at least one live clip or Spotify release",
       ],
       vibe: ["energetic", "bold", "funny"],
       targetInterests: ["music", "dance", "festivals", "pop"],

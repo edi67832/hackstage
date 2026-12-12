@@ -1,8 +1,8 @@
-// Artist-side metadata for all 20 creators: specialization, setup, ratings, reviews,
+// Creator-side metadata for all 20 creators: specialization, setup, ratings, reviews,
 // Spotify proof, local buzz, and headliner scout representation.
-import type { ArtistMeta, Creator } from "@/lib/types";
+import type { CreatorMeta, Creator } from "@/lib/types";
 
-const META: Record<string, ArtistMeta> = {
+const META: Record<string, CreatorMeta> = {
   "david-radu": {
     verified: true,
     specialization: "Electronic DJ & live modular synth",
@@ -149,7 +149,7 @@ const META: Record<string, ArtistMeta> = {
     reviewCount: 22,
     localBuzz: "Styles Bucharest pop acts for headline nights and press shoots",
     reviews: [
-      { id: "r14", author: "Bianca N.", role: "Collaborating artist", rating: 5, text: "Built my entire tour wardrobe in two days without breaking the budget.", date: "Oct 2026" },
+      { id: "r14", author: "Bianca N.", role: "Collaborating creator", rating: 5, text: "Built my entire tour wardrobe in two days without breaking the budget.", date: "Oct 2026" },
     ],
   },
   "ana-gheorghe": {
@@ -176,7 +176,7 @@ const META: Record<string, ArtistMeta> = {
   },
 };
 
-export function getArtistMeta(creator: Creator): ArtistMeta {
+export function getCreatorMeta(creator: Creator): CreatorMeta {
   const existing = META[creator.id];
   if (existing) return existing;
   return {

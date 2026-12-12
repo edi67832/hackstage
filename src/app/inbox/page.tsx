@@ -25,9 +25,9 @@ export default function InboxPage() {
   const [replyFee, setReplyFee] = useState("");
   const isCreator = user?.role === "creator";
 
-  const artistId = store.verifiedProfile?.id ?? user?.id ?? "artist";
-  const artistName = store.verifiedProfile?.name ?? user?.username ?? "Verified Artist";
-  const artistHandle = store.verifiedProfile?.handle ?? `@${user?.username ?? "artist"}`;
+  const creatorId = store.verifiedProfile?.id ?? user?.id ?? "creator";
+  const creatorName = store.verifiedProfile?.name ?? user?.username ?? "Verified Creator";
+  const creatorHandle = store.verifiedProfile?.handle ?? `@${user?.username ?? "creator"}`;
 
   // Reload when the notification count changes, so a new offer appears on its own.
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function InboxPage() {
           {copy.intro}
         </p>
 
-        {/* Public Business Campaigns — any artist can view and reply even if not privately selected */}
+        {/* Public Business Campaigns — any creator can view and reply even if not privately selected */}
         <section className="mt-10" aria-labelledby="open-campaigns-heading">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
@@ -69,7 +69,7 @@ export default function InboxPage() {
 
           <div className="mt-5 grid gap-4 md:grid-cols-2">
             {store.publicAnnouncements.map((ann) => {
-              const myReply = ann.artistResponses.find((r) => r.artistId === artistId);
+              const myReply = ann.creatorResponses.find((r) => r.creatorId === creatorId);
               const isOpen = replyingTo === ann.id;
               const perCreator = Math.round(ann.brief.budget / Math.max(1, ann.brief.creatorsWanted));
 
@@ -84,7 +84,7 @@ export default function InboxPage() {
                     </div>
                     <div className="text-right">
                       <p className="display text-3xl tabular-nums">{euro(ann.brief.budget)}</p>
-                      <p className="text-xs text-soft">~{euro(perCreator)} / artist</p>
+                      <p className="text-xs text-soft">~{euro(perCreator)} / creator</p>
                     </div>
                   </div>
 
@@ -117,9 +117,9 @@ export default function InboxPage() {
                         onSubmit={(e) => {
                           e.preventDefault();
                           store.respondToAnnouncement(ann.id, {
-                            artistId,
-                            artistName,
-                            artistHandle,
+                            creatorId,
+                            creatorName,
+                            creatorHandle,
                             message: replyMsg.trim(),
                             proposedFee: Math.max(50, Number(replyFee) || perCreator),
                           });
@@ -166,7 +166,7 @@ export default function InboxPage() {
                           setReplyingTo(ann.id);
                           setReplyFee(String(store.verifiedProfile?.fee ?? perCreator));
                           setReplyMsg(
-                            `Hi ${ann.brief.brand}, I'm ${artistName} (${artistHandle}). I saw your public campaign for ${ann.brief.product} and my crowd fits it really well — I'd love to collaborate!`,
+                            `Hi ${ann.brief.brand}, I'm ${creatorName} (${creatorHandle}). I saw your public campaign for ${ann.brief.product} and my crowd fits it really well — I'd love to collaborate!`,
                           );
                         }}
                         className={`${button.primary} min-h-10 w-full text-xs`}

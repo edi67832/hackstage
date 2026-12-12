@@ -3,7 +3,7 @@
 // One creator up close. A native <dialog>, so focus and Escape work for free:
 // side panel on desktop, bottom sheet on phones.
 import { useEffect, useRef } from "react";
-import { getArtistMeta } from "@/data/artists-meta";
+import { getCreatorMeta } from "@/data/creators-meta";
 import { getCreator } from "@/data/creators";
 import { euro, formatFollowers, list } from "@/lib/format";
 import { INTEREST_LABEL, t } from "@/lib/i18n";
@@ -34,7 +34,7 @@ export function CreatorSheet({
   const partLabels = t(lang).home.parts;
   const ref = useRef<HTMLDialogElement>(null);
   const c = match.creator;
-  const meta = getArtistMeta(c);
+  const meta = getCreatorMeta(c);
   // Ratings exist for the demo cast only. A creator who just signed up has none yet.
   const rated = Boolean(getCreator(c.id));
 

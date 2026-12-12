@@ -1,21 +1,21 @@
 "use client";
 
-// Artist profile sheet (specialization, solo/band setup,
+// Creator profile sheet (specialization, solo/band setup,
 // star rating, verified fan/venue reviews, Spotify proof).
-// For Verified Artists (R) and Developer, also unlocks the Scout Contact & In-Person Interview Pitch form!
+// For Verified Creators (R) and Developer, also unlocks the Scout Contact & In-Person Interview Pitch form!
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { getArtistMeta } from "@/data/artists-meta";
+import { getCreatorMeta } from "@/data/creators-meta";
 import { EVENTS } from "@/data/events";
 import { euro, formatFollowers, list } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
-import type { Creator, EventItem, ScoutApplication, VerifiedArtistProfile } from "@/lib/types";
+import type { Creator, EventItem, ScoutApplication, VerifiedCreatorProfile } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
 import { Figure, paperOf } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button, textLink } from "./ui";
 
-function buildRequest(profile: VerifiedArtistProfile, event: EventItem, pitch: string): ScoutApplication {
+function buildRequest(profile: VerifiedCreatorProfile, event: EventItem, pitch: string): ScoutApplication {
   const slot = event.scoutSlot!;
   const vibeHits = profile.vibe.filter((v) => slot.vibe.includes(v)).length;
   const interestHits = profile.interests.filter((i) => slot.targetInterests.includes(i)).length;
@@ -55,7 +55,7 @@ function buildRequest(profile: VerifiedArtistProfile, event: EventItem, pitch: s
   };
 }
 
-export function ArtistProfileSheet({
+export function CreatorProfileSheet({
   creator,
   initialOpenPitch = false,
   onClose,
@@ -67,10 +67,10 @@ export function ArtistProfileSheet({
   const ref = useRef<HTMLDialogElement>(null);
   const { user } = useSession();
   const store = useStore();
-  const meta = getArtistMeta(creator);
+  const meta = getCreatorMeta(creator);
   const openSlotEvent = EVENTS.find((e) => e.headlinerId === creator.id && Boolean(e.scoutSlot));
 
-  const isVerifiedArtist =
+  const isVerifiedCreator =
     Boolean(user) &&
     user?.role === "creator" &&
     Boolean(store.verifiedProfile);
@@ -96,7 +96,7 @@ export function ArtistProfileSheet({
     <dialog
       ref={ref}
       className="sheet"
-      aria-labelledby="artist-sheet-name"
+      aria-labelledby="creator-sheet-name"
       onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
     >
@@ -118,7 +118,7 @@ export function ArtistProfileSheet({
             <StarRating rating={meta.rating} count={meta.reviewCount} />
           </div>
 
-          <h2 id="artist-sheet-name" className="display mt-3 text-5xl">
+          <h2 id="creator-sheet-name" className="display mt-3 text-5xl">
             {creator.name}
           </h2>
           <p className="mt-2 text-soft">
@@ -138,12 +138,12 @@ export function ArtistProfileSheet({
 
           <p className="mt-5 leading-relaxed">{creator.bio}</p>
 
-          {/* Verified Artist (R) -> Scout contact & in-person interview pitch */}
-          {isVerifiedArtist && store.verifiedProfile && meta.scoutName && meta.scoutEmail && meta.scoutPhone && (
+          {/* Verified Creator (R) -> Scout contact & in-person interview pitch */}
+          {isVerifiedCreator && store.verifiedProfile && meta.scoutName && meta.scoutEmail && meta.scoutPhone && (
             <div className="mt-6 rounded-xl border-2 border-ink bg-wall p-4 text-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wide text-soft">Artist Collab &amp; Opening Act Scout</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-soft">Creator Collab &amp; Opening Act Scout</p>
                   <p className="mt-0.5 font-bold">{meta.scoutName}</p>
                 </div>
                 <button

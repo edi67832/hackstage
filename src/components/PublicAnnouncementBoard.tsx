@@ -1,10 +1,10 @@
 "use client";
 
 // Shown right below the Brief form on the Business side:
-// Lists published public announcements, artist replies, and "Artists that might be interested"
+// Lists published public announcements, creator replies, and "Creators that might be interested"
 // with an inline private message option ("Hey, can you help us promote this?").
 import { useState } from "react";
-import { getArtistMeta } from "@/data/artists-meta";
+import { getCreatorMeta } from "@/data/creators-meta";
 import { CREATORS } from "@/data/creators";
 import { euro, formatFollowers } from "@/lib/format";
 import { matchCreators } from "@/lib/scoring";
@@ -28,14 +28,14 @@ export function PublicAnnouncementBoard() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <span className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
-            Public campaigns · Visible to all artists
+            Public campaigns · Visible to all creators
           </span>
           <h2 id="pub-ann-heading" className="display mt-3 text-[clamp(2.4rem,4.8vw,4rem)]">
             Your live announcements
           </h2>
           <p className="mt-2 max-w-[58ch] text-soft">
-            Every published announcement is visible to all verified artists so anyone can apply — and below you can
-            also message artists who might be a great fit privately.
+            Every published announcement is visible to all verified creators so anyone can apply — and below you can
+            also message creators who might be a great fit privately.
           </p>
         </div>
       </div>
@@ -56,9 +56,9 @@ export function PublicAnnouncementBoard() {
               }`}
             >
               {ann.brief.product} ({ann.brief.brand})
-              {ann.artistResponses.length > 0 && (
+              {ann.creatorResponses.length > 0 && (
                 <span className="ml-2 rounded-full bg-key px-2 py-0.5 text-xs font-bold text-ink">
-                  {ann.artistResponses.length}
+                  {ann.creatorResponses.length}
                 </span>
               )}
             </button>
@@ -81,30 +81,30 @@ export function PublicAnnouncementBoard() {
           <div className="text-right">
             <p className="display text-4xl tabular-nums">{euro(active.brief.budget)}</p>
             <p className="text-xs font-semibold text-soft">
-              Budget · {active.brief.creatorsWanted} artist{active.brief.creatorsWanted === 1 ? "" : "s"} wanted
+              Budget · {active.brief.creatorsWanted} creator{active.brief.creatorsWanted === 1 ? "" : "s"} wanted
             </p>
           </div>
         </div>
 
-        {/* Incoming public responses from artists */}
+        {/* Incoming public responses from creators */}
         <div className="mt-6">
           <h4 className="text-lg font-bold">
-            Artist replies ({active.artistResponses.length})
+            Creator replies ({active.creatorResponses.length})
           </h4>
-          {active.artistResponses.length === 0 ? (
+          {active.creatorResponses.length === 0 ? (
             <p className="mt-2 rounded-xl bg-floor p-4 text-sm text-soft">
-              No artist replies yet. Verified artists can see this announcement in their <strong>Open Campaigns</strong>{" "}
+              No creator replies yet. Verified creators can see this announcement in their <strong>Open Campaigns</strong>{" "}
               feed and reply even if you don&apos;t invite them privately.
             </p>
           ) : (
             <ul className="mt-3 grid gap-3 md:grid-cols-2">
-              {active.artistResponses.map((resp) => (
-                <li key={resp.artistId} className="rounded-xl border border-key bg-key/15 p-4 text-sm">
+              {active.creatorResponses.map((resp) => (
+                <li key={resp.creatorId} className="rounded-xl border border-key bg-key/15 p-4 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <div>
-                      <p className="font-bold">{resp.artistName}</p>
+                      <p className="font-bold">{resp.creatorName}</p>
                       <p className="text-xs text-soft">
-                        {resp.artistHandle} · Replied {resp.sentAt}
+                        {resp.creatorHandle} · Replied {resp.sentAt}
                       </p>
                     </div>
                     <span className="rounded-full bg-wall px-3 py-1 text-xs font-bold tabular-nums">
@@ -118,11 +118,11 @@ export function PublicAnnouncementBoard() {
           )}
         </div>
 
-        {/* Artists that might be interested (optional private outreach) */}
+        {/* Creators that might be interested (optional private outreach) */}
         <div className="mt-8 border-t border-line pt-6">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
-              <h4 className="display text-3xl">Artists that might be interested</h4>
+              <h4 className="display text-3xl">Creators that might be interested</h4>
               <p className="mt-1 text-sm text-soft">
                 Matched by fit score for this announcement. Optionally send a private message to invite them directly.
               </p>
@@ -132,7 +132,7 @@ export function PublicAnnouncementBoard() {
           <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {suggestions.map((m) => {
               const c = m.creator;
-              const meta = getArtistMeta(c);
+              const meta = getCreatorMeta(c);
               const existingInvite = active.privateInvites.find((i) => i.creatorId === c.id);
               const key = `${active.id}:${c.id}`;
               const isEditing = messagingKey === key;

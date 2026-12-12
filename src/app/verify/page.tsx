@@ -1,8 +1,8 @@
 "use client";
 
-// Artist verification, for creator accounts.
+// Creator verification, for creator accounts.
 // Proving your Spotify catalog, local buzz, and stage setup verifies your profile
-// and unlocks the Artist Studio.
+// and unlocks the Creator Studio.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Shell } from "@/components/Shell";
@@ -31,7 +31,6 @@ export default function VerifyPage() {
   const [city, setCity] = useState("");
   const [specialization, setSpecialization] = useState("");
   const [setup, setSetup] = useState("Solo");
-  const [spotifyUrl, setSpotifyUrl] = useState("");
   const [spotifyListeners, setSpotifyListeners] = useState("");
   const [localBuzz, setLocalBuzz] = useState("");
   const [demoTitle, setDemoTitle] = useState("");
@@ -48,7 +47,6 @@ export default function VerifyPage() {
     setCity("Bucharest");
     setSpecialization("Electric & acoustic guitar, indie-alt vocals");
     setSetup("4-piece band");
-    setSpotifyUrl("https://open.spotify.com/artist/tarcatu-echoes");
     setSpotifyListeners("6800");
     setLocalBuzz("Known across Bucharest high schools & university nights; 3 sold-out local club warmups");
     setDemoTitle("Midnight Tram (Live Rehearsal Session)");
@@ -75,10 +73,9 @@ export default function VerifyPage() {
         id: "dev-regelestn",
         name: "Regele STN",
         handle: "@regelestn",
-        specialization: specialization.trim() || "Developer · Full Artist & Scout Access",
+        specialization: specialization.trim() || "Developer · Full Creator & Scout Access",
         setup: setup || "Solo",
         city: city.trim() || "Bucharest",
-        spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/regelestn",
         spotifyListeners: Number(spotifyListeners) || 125000,
         localBuzz: localBuzz.trim() || "CreatorMatch Developer Account — instant Studio override",
         demoTitle: demoTitle.trim() || "Dev Session (Live)",
@@ -88,19 +85,18 @@ export default function VerifyPage() {
         bio: bio.trim() || "Developer account with full access to events and scout interviews.",
         verifiedAt: "Developer Override",
       });
-      router.push("/artists");
+      router.push("/creators");
       return;
     }
     setChecking(true);
     setTimeout(() => {
       store.completeVerification({
-        id: "user-verified-artist",
+        id: "user-verified-creator",
         name: name.trim(),
-        handle: handle.trim().startsWith("@") ? handle.trim() : `@${handle.trim() || "artist"}`,
+        handle: handle.trim().startsWith("@") ? handle.trim() : `@${handle.trim() || "creator"}`,
         specialization: specialization.trim(),
         setup,
         city: city.trim() || "Bucharest",
-        spotifyUrl: spotifyUrl.trim() || "https://open.spotify.com/artist/verified",
         spotifyListeners: Math.max(100, Number(spotifyListeners) || 1500),
         localBuzz: localBuzz.trim(),
         demoTitle: demoTitle.trim() || "Live Demo Session",
@@ -111,7 +107,7 @@ export default function VerifyPage() {
         verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
       });
       setChecking(false);
-      router.push("/artists");
+      router.push("/creators");
     }, 550);
   }
 
@@ -121,12 +117,12 @@ export default function VerifyPage() {
         <div className="roll" />
         <div className={`${wrap} py-10 md:py-14`}>
           <div className="max-w-2xl">
-            <VerifiedBadge label="Artist verification" />
+            <VerifiedBadge label="Creator verification" />
             <h1 className="display mt-3 text-[clamp(3rem,6.5vw,5.4rem)]">
               Prove your craft. Unlock the Studio.
             </h1>
             <p className="mt-4 leading-relaxed text-ink/85 md:text-lg">
-              To get in front of headliners&apos; scouts and unlock the Artist Studio, where you pitch for opening act
+              To get in front of headliners&apos; scouts and unlock the Creator Studio, where you pitch for opening act
               slots, verify your Spotify presence and local traction.
             </p>
           </div>
@@ -142,7 +138,7 @@ export default function VerifyPage() {
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
               <div>
-                <h2 className="text-xl font-bold">Artist verification form</h2>
+                <h2 className="text-xl font-bold">Creator verification form</h2>
                 <p className="text-sm text-soft">Takes 30 seconds — scouts review these exact details.</p>
               </div>
               <button
@@ -150,12 +146,12 @@ export default function VerifyPage() {
                 onClick={fillExample}
                 className="rounded-full bg-floor px-4 py-2 text-xs font-bold text-ink hover:bg-key"
               >
-                Fill in an example artist
+                Fill in an example creator
               </button>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Artist or band name" required>
+              <Field label="Creator or band name" required>
                 <input
                   required
                   value={name}
@@ -228,16 +224,6 @@ export default function VerifyPage() {
               </Field>
             </div>
 
-            <Field label="Spotify or streaming profile URL" required>
-              <input
-                required
-                value={spotifyUrl}
-                onChange={(e) => setSpotifyUrl(e.target.value)}
-                placeholder="https://open.spotify.com/artist/..."
-                className={inputCls}
-              />
-            </Field>
-
             <Field label="Local buzz & proof (school, campus, clubs, local scene)" required>
               <textarea
                 required
@@ -259,7 +245,7 @@ export default function VerifyPage() {
                   className={inputCls}
                 />
               </Field>
-              <Field label="Short artist bio">
+              <Field label="Short creator bio">
                 <input
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
@@ -316,8 +302,8 @@ export default function VerifyPage() {
                 {checking
                   ? "Verifying Spotify & local proof…"
                   : isDevOverride
-                    ? "Enter Developer Artist Studio →"
-                    : "Verify my artist profile & unlock Studio"}
+                    ? "Enter Developer Creator Studio →"
+                    : "Verify my creator profile & unlock Studio"}
               </button>
             </div>
           </form>

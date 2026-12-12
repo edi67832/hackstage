@@ -51,7 +51,7 @@ async function ask<S extends z.ZodType>(system: string, user: string, schema: S)
 
 function voice(lang: Lang) {
   const language = lang === "ro" ? "plain, warm Romanian (with proper diacritics)" : "plain, warm English";
-  return `You write for CREATORMATCH, an app that matches brands with creators. Write in ${language} for artists and musicians, not marketers. Short sentences. No jargon, no hype words, no emoji.`;
+  return `You write for CREATORMATCH, an app that matches brands with creators. Write in ${language} for creators and musicians, not marketers. Short sentences. No jargon, no hype words, no emoji.`;
 }
 
 // ---------- 1. Read the brief ----------

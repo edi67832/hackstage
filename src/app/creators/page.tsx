@@ -1,20 +1,20 @@
 "use client";
 
-// Client-facing Artists directory: shows all verified artists with their
+// Client-facing Creators directory: shows all verified creators with their
 // specialization (guitar, solo, 4-piece crew, etc.), star ratings, and reviews.
 import Link from "next/link";
 import { useState } from "react";
-import { ArtistProfileSheet } from "@/components/ArtistProfileSheet";
+import { CreatorProfileSheet } from "@/components/CreatorProfileSheet";
 import { Figure, paperOf } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
 import { StarRating, VerifiedBadge, button, wrap } from "@/components/ui";
-import { getArtistMeta } from "@/data/artists-meta";
+import { getCreatorMeta } from "@/data/creators-meta";
 import { CREATORS } from "@/data/creators";
 import { formatFollowers } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Creator } from "@/lib/types";
 
-export default function ArtistsPage() {
+export default function CreatorsPage() {
   const { verifiedProfile } = useStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Creator | null>(null);
@@ -22,7 +22,7 @@ export default function ArtistsPage() {
   const q = query.trim().toLowerCase();
   const list = CREATORS.filter((c) => {
     if (!q) return true;
-    const meta = getArtistMeta(c);
+    const meta = getCreatorMeta(c);
     return (
       c.name.toLowerCase().includes(q) ||
       c.city.toLowerCase().includes(q) ||
@@ -33,11 +33,11 @@ export default function ArtistsPage() {
   });
 
   return (
-    <Shell current="artists" role="any">
+    <Shell current="creators" role="any">
       <div className={`${wrap} py-10 md:py-14`}>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h1 className="display text-[clamp(3rem,6.5vw,5.4rem)]">Verified artists</h1>
+            <h1 className="display text-[clamp(3rem,6.5vw,5.4rem)]">Verified creators</h1>
             <p className="mt-3 max-w-[54ch] text-soft">
               Check ratings, fan &amp; venue reviews, and exact stage specialization (solo, guitar, DJ rig, 4-piece crew)
               before buying a ticket or booking a collab.
@@ -48,7 +48,7 @@ export default function ArtistsPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search guitar, 4-piece, Bucharest, DJ..."
-            aria-label="Search artists by name, city, or specialization"
+            aria-label="Search creators by name, city, or specialization"
             className="w-full max-w-xs rounded-full border-[1.5px] border-ink/25 bg-wall px-4 py-2.5 text-sm placeholder:text-soft/80 focus:border-ink focus:outline-none"
           />
         </div>
@@ -75,7 +75,7 @@ export default function ArtistsPage() {
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {list.map((c) => {
-            const meta = getArtistMeta(c);
+            const meta = getCreatorMeta(c);
             return (
               <button
                 key={c.id}
@@ -115,7 +115,7 @@ export default function ArtistsPage() {
         </div>
       </div>
 
-      {selected && <ArtistProfileSheet creator={selected} onClose={() => setSelected(null)} />}
+      {selected && <CreatorProfileSheet creator={selected} onClose={() => setSelected(null)} />}
     </Shell>
   );
 }

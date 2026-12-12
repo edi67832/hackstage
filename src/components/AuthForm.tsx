@@ -18,13 +18,13 @@ const input =
 const ROLES: { id: Role; title: string; text: string }[] = [
   {
     id: "creator",
-    title: "Artist / Creator",
-    text: "Get verified, collaborate with other artists through scouts, and reply to public business campaigns.",
+    title: "Creator",
+    text: "Get verified, collaborate with other creators through scouts, and reply to public business campaigns.",
   },
   {
     id: "business",
     title: "Business",
-    text: "Publish public promotion campaigns, discover fitting artists, and message them directly.",
+    text: "Publish public promotion campaigns, discover fitting creators, and message them directly.",
   },
 ];
 
@@ -48,7 +48,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     e.preventDefault();
     setError("");
     if (signup && !role) {
-      setError("Choose an Artist / Creator or a Business account.");
+      setError("Choose an Creator or a Business account.");
       return;
     }
     setBusy(true);
@@ -62,17 +62,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           id: user.creatorId ?? user.id,
           name: user.username,
           handle: `@${user.username}`,
-          specialization: "Verified Artist / Creator",
+          specialization: "Verified Creator",
           setup: "Solo",
           city: "Bucharest",
-          spotifyUrl: `https://open.spotify.com/artist/${user.username}`,
           spotifyListeners: 4500,
-          localBuzz: "Verified CreatorMatch artist account",
+          localBuzz: "Verified CreatorMatch creator account",
           demoTitle: "Live Session",
           vibe: ["authentic", "energetic"],
           interests: ["music", "pop", "festivals"],
           fee: 400,
-          bio: `Verified artist account (@${user.username}).`,
+          bio: `Verified creator account (@${user.username}).`,
           verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
         });
       }

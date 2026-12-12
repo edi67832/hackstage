@@ -195,9 +195,9 @@ export type CreatorStats = {
   pending: number;
 };
 
-// ---------- Events, artists and the studio ----------
+// ---------- Events, creators and the studio ----------
 
-export type ArtistReview = {
+export type CreatorReview = {
   id: string;
   author: string;
   role: string;
@@ -206,7 +206,7 @@ export type ArtistReview = {
   date: string;
 };
 
-export type ArtistMeta = {
+export type CreatorMeta = {
   verified: boolean;
   /** e.g. "Guitar & vocals", "DJ & live synth", "4-piece indie band" */
   specialization: string;
@@ -217,21 +217,20 @@ export type ArtistMeta = {
   spotifyListeners?: number;
   /** Local proof / traction, e.g. "Regular at Expirat & University campus nights" */
   localBuzz: string;
-  /** Named scout representing this artist's team, if they headline shows */
+  /** Named scout representing this creator's team, if they headline shows */
   scoutName?: string;
   scoutEmail?: string;
   scoutPhone?: string;
-  reviews: ArtistReview[];
+  reviews: CreatorReview[];
 };
 
-export type VerifiedArtistProfile = {
+export type VerifiedCreatorProfile = {
   id: string;
   name: string;
   handle: string;
   specialization: string;
   setup: string;
   city: string;
-  spotifyUrl: string;
   spotifyListeners: number;
   localBuzz: string;
   demoTitle: string;
@@ -295,7 +294,7 @@ export type ScoutApplication = {
   eventId: string;
   /** First convincing pitch sent to the scout alongside your public verified profile */
   pitch: string;
-  /** Public artist stats attached automatically (never private credentials) */
+  /** Public creator stats attached automatically (never private credentials) */
   attachedProfile: {
     name: string;
     handle: string;
@@ -322,9 +321,9 @@ export type PrivateInvite = {
 };
 
 export type AnnouncementResponse = {
-  artistId: string;
-  artistName: string;
-  artistHandle: string;
+  creatorId: string;
+  creatorName: string;
+  creatorHandle: string;
   message: string;
   proposedFee: number;
   sentAt: string;
@@ -337,5 +336,5 @@ export type PublicAnnouncement = {
   postedBy: string;
   postedAt: string;
   privateInvites: PrivateInvite[];
-  artistResponses: AnnouncementResponse[];
+  creatorResponses: AnnouncementResponse[];
 };

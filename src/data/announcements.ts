@@ -1,5 +1,5 @@
 // Seeded public business announcements (open campaigns).
-// Any verified artist can browse and respond to these even without a private invite.
+// Any verified creator can browse and respond to these even without a private invite.
 import type { PublicAnnouncement } from "@/lib/types";
 
 export const SEED_ANNOUNCEMENTS: PublicAnnouncement[] = [
@@ -22,7 +22,7 @@ export const SEED_ANNOUNCEMENTS: PublicAnnouncement[] = [
       creatorsWanted: 3,
     },
     privateInvites: [],
-    artistResponses: [],
+    creatorResponses: [],
   },
   {
     id: "ann-velvet-soda",
@@ -43,14 +43,14 @@ export const SEED_ANNOUNCEMENTS: PublicAnnouncement[] = [
       creatorsWanted: 3,
     },
     privateInvites: [],
-    artistResponses: [],
+    creatorResponses: [],
   },
   {
     id: "ann-kicks-cluj",
     postedBy: "Nordic Streetwear",
     postedAt: "9 Dec",
     description:
-      "Dropping a limited skate & stage sneaker capsule in Cluj and Bucharest. Open to hip-hop artists, bands, and street culture creators who want paid promo + free tour gear.",
+      "Dropping a limited skate & stage sneaker capsule in Cluj and Bucharest. Open to hip-hop and street culture creators and bands who want paid promo + free tour gear.",
     brief: {
       brand: "Nordic Streetwear",
       product: "Stage Runner Capsule",
@@ -64,6 +64,6 @@ export const SEED_ANNOUNCEMENTS: PublicAnnouncement[] = [
       creatorsWanted: 4,
     },
     privateInvites: [],
-    artistResponses: [],
+    creatorResponses: [],
   },
 ];

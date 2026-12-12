@@ -1,9 +1,9 @@
 "use client";
 
 // Page frame for the whole app (every screen needs an account):
-// - Artist / Creator: Artists, Dashboard, Offers, Studio.
-// - Business: Artists, Dashboard, Campaigns.
-// - Developer (regele / stn only): compact mode switcher to preview Developer, Artist, Business, or Client.
+// - Creator: Creators, Dashboard, Offers, Studio.
+// - Business: Creators, Dashboard, Campaigns.
+// - Developer (regele / stn only): compact mode switcher to preview Developer, Creator, Business, or Client.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n";
@@ -14,7 +14,7 @@ import { LanguageSelect } from "./LanguageSelect";
 import { Wordmark, wrap } from "./ui";
 
 export type Step =
-  | "artists"
+  | "creators"
   | "dashboard"
   | "brief"
   | "casting"
@@ -30,7 +30,7 @@ const CAMPAIGN_STEPS: Step[] = ["brief", "casting", "campaign", "campaigns"];
 const STUDIO_STEPS: Step[] = ["studio", "requests", "verify"];
 
 const ICONS = {
-  artists: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />,
+  creators: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4.5 20.5c1-4 4-6 7.5-6s6.5 2 7.5 6" />,
   dashboard: <path d="M4 20V11M9.5 20V5M15 20v-7M20.5 20V8M3 20.5h18" />,
   campaigns: <path d="M4 10v4h3l9 5V5l-9 5H4zM19.5 9.5v5M8 14.5l1.5 5" />,
   inbox: <path d="M3.5 13.5L6 5h12l2.5 8.5V19h-17zM3.5 13.5H9a3 3 0 006 0h5.5" />,
@@ -53,7 +53,7 @@ const COLUMNS: Record<number, string> = {
 
 const DEV_MODES: { id: DevView; label: string }[] = [
   { id: "developer", label: "Developer" },
-  { id: "creator", label: "Artist" },
+  { id: "creator", label: "Creator" },
   { id: "business", label: "Business" },
 ];
 
@@ -64,7 +64,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
   const user = useRequireRole(role);
 
   const tabs: Tab[] = [
-    { id: "artists", label: copy.artists, href: "/artists", ready: true, active: current === "artists" },
+    { id: "creators", label: copy.creators, href: "/creators", ready: true, active: current === "creators" },
   ];
   let subTabs: SubTab[] = [];
 
@@ -187,7 +187,7 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
     const updated = await switchDevMode(mode);
     if (!updated) return;
     if (mode === "business") router.push("/studio/brief");
-    else if (mode === "creator") router.push("/artists");
+    else if (mode === "creator") router.push("/creators");
   }
 
   return (
@@ -273,7 +273,7 @@ function Account({ user, onProfile }: { user: SessionUser | null | undefined; on
         <>
           {user.role === "creator" && (user.listed || store.verifiedProfile) ? (
             <Link href="/profile" aria-current={onProfile ? "page" : undefined} title={user.username} aria-label={copy.myProfile} className={accountLink}>
-              <AccountIcon>{ICONS.artists}</AccountIcon>
+              <AccountIcon>{ICONS.creators}</AccountIcon>
               <span className="max-sm:hidden">{copy.myProfile}</span>
             </Link>
           ) : (
