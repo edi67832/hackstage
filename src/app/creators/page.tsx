@@ -11,10 +11,12 @@ import { StarRating, VerifiedBadge, button, wrap } from "@/components/ui";
 import { getArtistMeta } from "@/data/artists-meta";
 import { CREATORS } from "@/data/creators";
 import { formatFollowers } from "@/lib/format";
+import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { Creator } from "@/lib/types";
 
 export default function CreatorsPage() {
+  const { tr, say } = usePhrases();
   const { verifiedProfile } = useStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Creator | null>(null);
@@ -23,12 +25,9 @@ export default function CreatorsPage() {
   const list = CREATORS.filter((c) => {
     if (!q) return true;
     const meta = getArtistMeta(c);
-    return (
-      c.name.toLowerCase().includes(q) ||
-      c.city.toLowerCase().includes(q) ||
-      c.niche.toLowerCase().includes(q) ||
-      meta.specialization.toLowerCase().includes(q) ||
-      meta.setup.toLowerCase().includes(q)
+    // Matches what's on screen as well as the original English.
+    return [c.name, c.city, c.niche, meta.specialization, meta.setup].some(
+      (text) => text.toLowerCase().includes(q) || say(text).toLowerCase().includes(q),
     );
   });
 
@@ -37,18 +36,17 @@ export default function CreatorsPage() {
       <div className={`${wrap} py-10 md:py-14`}>
         <div className="flex flex-wrap items-end justify-between gap-6">
           <div>
-            <h1 className="display text-[clamp(3rem,6.5vw,5.4rem)]">Verified creators</h1>
+            <h1 className="display text-[clamp(3rem,6.5vw,5.4rem)]">{tr("Verified creators")}</h1>
             <p className="mt-3 max-w-[54ch] text-soft">
-              Check ratings, fan &amp; partner reviews, and exact specialization (solo, guitar, DJ rig, 4-piece crew)
-              before booking a collaboration.
+              {tr("Check ratings, fan & partner reviews, and exact specialization (solo, guitar, DJ rig, 4-piece crew) before booking a collaboration.")}
             </p>
           </div>
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search guitar, 4-piece, Bucharest, DJ..."
-            aria-label="Search creators by name, city, or specialization"
+            placeholder={tr("Search guitar, 4-piece, Bucharest, DJ...")}
+            aria-label={tr("Search creators by name, city, or specialization")}
             className="w-full max-w-xs rounded-full border-[1.5px] border-ink/25 bg-wall px-4 py-2.5 text-sm placeholder:text-soft/80 focus:border-ink focus:outline-none"
           />
         </div>
@@ -58,17 +56,17 @@ export default function CreatorsPage() {
           <div className="mt-8 rounded-2xl border-2 border-ink bg-key/25 p-5 md:flex md:items-center md:justify-between md:gap-6">
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <VerifiedBadge label="Your verified profile" />
-                <span className="text-xs font-semibold text-soft">{verifiedProfile.city}</span>
+                <VerifiedBadge label={tr("Your verified profile")} />
+                <span className="text-xs font-semibold text-soft">{say(verifiedProfile.city)}</span>
               </div>
               <h2 className="display mt-2 text-3xl">{verifiedProfile.name}</h2>
               <p className="mt-1 text-sm font-semibold">
-                {verifiedProfile.specialization} · {verifiedProfile.setup}
+                {say(verifiedProfile.specialization)} · {say(verifiedProfile.setup)}
               </p>
-              <p className="mt-1 text-sm text-soft">{verifiedProfile.localBuzz}</p>
+              <p className="mt-1 text-sm text-soft">{say(verifiedProfile.localBuzz)}</p>
             </div>
             <Link href="/studio/requests" className={`${button.ink} mt-4 shrink-0 md:mt-0`}>
-              Messages &amp; Requests
+              {tr("Messages & Requests")}
             </Link>
           </div>
         )}
@@ -86,27 +84,27 @@ export default function CreatorsPage() {
                 <div className="relative h-52 w-full overflow-hidden" style={{ background: paperOf(c.id) }}>
                   <Figure id={c.id} className="absolute inset-x-0 bottom-0 h-[95%] w-full transition-transform group-hover:scale-[1.03]" />
                   <div className="absolute top-3 left-3">
-                    <VerifiedBadge label="Verified" />
+                    <VerifiedBadge label={tr("Verified")} />
                   </div>
                 </div>
                 <div className="flex flex-1 flex-col p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="text-lg font-bold leading-tight">{c.name}</h2>
-                      <p className="text-xs text-soft">{c.city}</p>
+                      <p className="text-xs text-soft">{say(c.city)}</p>
                     </div>
                     <StarRating rating={meta.rating} count={meta.reviewCount} />
                   </div>
-                  <p className="mt-3 text-sm font-semibold">{meta.specialization}</p>
-                  <p className="mt-0.5 text-xs text-soft">Setup: {meta.setup}</p>
-                  <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-soft">{meta.reviews[0]?.text}</p>
+                  <p className="mt-3 text-sm font-semibold">{say(meta.specialization)}</p>
+                  <p className="mt-0.5 text-xs text-soft">{tr("Setup:")} {say(meta.setup)}</p>
+                  <p className="mt-3 line-clamp-2 text-xs leading-relaxed text-soft">{say(meta.reviews[0]?.text ?? "")}</p>
                   <div className="mt-auto flex items-center justify-between pt-4 text-xs font-semibold text-soft">
                     <span>
                       {meta.spotifyListeners
-                        ? `${formatFollowers(meta.spotifyListeners)} Spotify/mo`
-                        : `${formatFollowers(c.followers)} followers`}
+                        ? `${formatFollowers(meta.spotifyListeners)} ${tr("Spotify/mo")}`
+                        : `${formatFollowers(c.followers)} ${tr("followers")}`}
                     </span>
-                    <span className="text-ink underline decoration-ink/30 underline-offset-2">Reviews →</span>
+                    <span className="text-ink underline decoration-ink/30 underline-offset-2">{tr("Reviews →")}</span>
                   </div>
                 </div>
               </button>

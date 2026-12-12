@@ -7,16 +7,17 @@ import { Status } from "@/components/CampaignBoard";
 import { Shell } from "@/components/Shell";
 import { Thumb, button, wrap } from "@/components/ui";
 import { euro, shortDate } from "@/lib/format";
-import { t } from "@/lib/i18n";
+import { VIBE_LABEL, t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import type { SentOffer } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
 
 export default function InboxPage() {
+  const { lang, tr, say, day } = usePhrases();
   const { user, unread } = useSession();
   const store = useStore();
-  const { lang } = store;
   const copy = t(lang).inbox;
   const [offers, setOffers] = useState<SentOffer[] | null>(null);
   const [error, setError] = useState("");
@@ -26,7 +27,7 @@ export default function InboxPage() {
   const isCreator = user?.role === "creator";
 
   const artistId = store.verifiedProfile?.id ?? user?.id ?? "creator";
-  const artistName = store.verifiedProfile?.name ?? user?.username ?? "Verified Creator";
+  const artistName = store.verifiedProfile?.name ?? user?.username ?? tr("Verified creator");
   const artistHandle = store.verifiedProfile?.handle ?? `@${user?.username ?? "creator"}`;
 
   // Reload when the notification count changes, so a new offer appears on its own.
@@ -58,11 +59,10 @@ export default function InboxPage() {
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
               <h2 id="open-campaigns-heading" className="display text-4xl">
-                Public business campaigns ({store.publicAnnouncements.length})
+                {tr("Public business campaigns")} ({store.publicAnnouncements.length})
               </h2>
               <p className="mt-1 text-sm text-soft">
-                Open announcements from businesses. You can reply to any of them even if you weren&apos;t privately
-                invited.
+                {tr("Open announcements from businesses. You can reply to any of them even if you weren't privately invited.")}
               </p>
             </div>
           </div>
@@ -78,17 +78,17 @@ export default function InboxPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wide text-soft">
-                        {ann.brief.brand} · Posted {ann.postedAt}
+                        {ann.brief.brand} · {tr("Posted {date}", { date: day(ann.postedAt) })}
                       </p>
-                      <h3 className="display mt-1 text-3xl">{ann.brief.product}</h3>
+                      <h3 className="display mt-1 text-3xl">{say(ann.brief.product)}</h3>
                     </div>
                     <div className="text-right">
                       <p className="display text-3xl tabular-nums">{euro(ann.brief.budget)}</p>
-                      <p className="text-xs text-soft">~{euro(perCreator)} / creator</p>
+                      <p className="text-xs text-soft">~{euro(perCreator)} / {tr("creator")}</p>
                     </div>
                   </div>
 
-                  <p className="mt-3 text-sm leading-relaxed text-soft">{ann.description}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-soft">{say(ann.description)}</p>
 
                   <div className="mt-3 flex flex-wrap gap-1.5 text-xs">
                     {ann.brief.platforms.map((p) => (
@@ -98,7 +98,7 @@ export default function InboxPage() {
                     ))}
                     {ann.brief.vibe.map((v) => (
                       <span key={v} className="rounded-full border border-line px-2.5 py-0.5 capitalize text-soft">
-                        {v}
+                        {VIBE_LABEL[lang][v]}
                       </span>
                     ))}
                   </div>
@@ -107,7 +107,7 @@ export default function InboxPage() {
                     {myReply ? (
                       <div className="rounded-xl bg-key/25 p-3 text-xs">
                         <p className="font-bold">
-                          Reply sent ({euro(myReply.proposedFee)}) · {myReply.sentAt}
+                          {tr("Reply sent")} ({euro(myReply.proposedFee)}) · {day(myReply.sentAt)}
                         </p>
                         <p className="mt-1 text-ink/80">&ldquo;{myReply.message}&rdquo;</p>
                       </div>
@@ -133,12 +133,12 @@ export default function InboxPage() {
                           rows={2}
                           value={replyMsg}
                           onChange={(e) => setReplyMsg(e.target.value)}
-                          placeholder={`Pitch ${ann.brief.brand} on how you'd promote ${ann.brief.product}...`}
+                          placeholder={tr("Pitch {brand} on how you'd promote {product}...", { brand: ann.brief.brand, product: say(ann.brief.product) })}
                           className="block w-full resize-none rounded-lg border border-ink/25 p-2.5 text-xs focus:border-ink focus:outline-none"
                         />
                         <div className="flex flex-wrap items-center gap-2">
                           <label className="flex items-center gap-1.5 text-xs font-semibold">
-                            Fee (€)
+                            {tr("Fee (€)")}
                             <input
                               type="number"
                               min={50}
@@ -148,14 +148,14 @@ export default function InboxPage() {
                             />
                           </label>
                           <button type="submit" className={`${button.primary} min-h-9 flex-1 px-3 text-xs`}>
-                            Send reply
+                            {tr("Send reply")}
                           </button>
                           <button
                             type="button"
                             onClick={() => setReplyingTo(null)}
                             className={`${button.quiet} min-h-9 px-3 text-xs`}
                           >
-                            Cancel
+                            {tr("Cancel")}
                           </button>
                         </div>
                       </form>
@@ -166,12 +166,15 @@ export default function InboxPage() {
                           setReplyingTo(ann.id);
                           setReplyFee(String(store.verifiedProfile?.fee ?? perCreator));
                           setReplyMsg(
-                            `Hi ${ann.brief.brand}, I'm ${artistName} (${artistHandle}). I saw your public campaign for ${ann.brief.product} and my crowd fits it really well — I'd love to collaborate!`,
+                            tr(
+                              "Hi {brand}, I'm {name} ({handle}). I saw your public campaign for {product} and my crowd fits it really well — I'd love to collaborate!",
+                              { brand: ann.brief.brand, name: artistName, handle: artistHandle, product: say(ann.brief.product) },
+                            ),
                           );
                         }}
                         className={`${button.primary} min-h-10 w-full text-xs`}
                       >
-                        Reply to this campaign
+                        {tr("Reply to this campaign")}
                       </button>
                     )}
                   </div>
@@ -181,10 +184,10 @@ export default function InboxPage() {
           </div>
         </section>
 
-        <h2 className="display mt-14 text-4xl">Direct offers</h2>
+        <h2 className="display mt-14 text-4xl">{tr("Direct offers")}</h2>
         {error && (
           <p role="alert" className="mt-8 font-semibold text-alert">
-            {error}
+            {say(error)}
           </p>
         )}
         {!offers && !error && <div role="status" className="mt-8 h-40 animate-pulse rounded-xl bg-floor" />}
@@ -206,7 +209,7 @@ export default function InboxPage() {
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 text-sm text-soft">
                       {!o.seenByCreator && <span className="size-2.5 rounded-full bg-alert" aria-label={copy.new} />}
-                      {shortDate(o.createdAt, lang)} · {copy.postBy(o.offer.postBy)}
+                      {shortDate(o.createdAt, lang)} · {copy.postBy(day(o.offer.postBy))}
                     </p>
                     <h2 className={`mt-1 text-xl group-hover:underline md:text-2xl ${o.seenByCreator ? "font-semibold" : "font-extrabold"}`}>
                       {copy.wantsYou(o.brand, o.product)}

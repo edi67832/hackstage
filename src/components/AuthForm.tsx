@@ -4,13 +4,16 @@
 // When signing up as an Artist / Creator, the full Artist Verification fields appear right inside the form.
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { PAPERS } from "@/data/looks";
+import { VIBE_LABEL } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { HOME, getJson, useSession } from "@/lib/session";
 import { DEV_PROFILE, post, useStore } from "@/lib/store";
 import type { Role, SessionUser, VerificationRequest, VerifiedArtistProfile } from "@/lib/types";
 import type { Interest, Vibe } from "@/lib/vocab";
 import { GroupShot } from "./GroupShot";
+import { LanguageSelect } from "./LanguageSelect";
 import { button, textLink, wrap } from "./ui";
 
 const CAST = ["daria-popescu", "robert-ilie", "ilinca-dobre", "david-radu", "bianca-neagu"];
@@ -42,6 +45,7 @@ const ROLES: { id: Role; title: string; text: string }[] = [
 ];
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
+  const { lang, tr, rich, say } = usePhrases();
   const router = useRouter();
   const params = useSearchParams();
   const { setUser, refresh } = useSession();
@@ -71,6 +75,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
+  // Next keeps this page alive, only hidden, after logging in. Without this, logging out would bring back
+  // a button stuck on "Logging in…", with the last password still typed in.
+  useLayoutEffect(
+    () => () => {
+      setBusy(false);
+      setPassword("");
+      setError("");
+    },
+    [],
+  );
+
   const signup = mode === "signup";
   const showArtistVerify = signup && role === "creator";
   const wanted = params.get("next");
@@ -84,14 +99,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     setEmail(`selly.${suffix}@globalrecords.demo`);
     setArtistName("Selly & Global Records");
     setHandle("@selly.global");
-    setCity("Bucharest");
-    setSpecialization("Pop & hip-hop stage production, viral music collabs");
+    setCity(tr("Bucharest"));
+    setSpecialization(tr("Pop & hip-hop stage production, viral music collabs"));
     setSetup("4-piece band");
     setSpotifyUrl("https://open.spotify.com/artist/selly-global-records");
     setSpotifyListeners("94000");
-    setLocalBuzz("Headline student festivals & major Romanian YouTube music releases");
+    setLocalBuzz(tr("Headline student festivals & major Romanian YouTube music releases"));
     setDemoTitle("Bucharest Nights (Live Studio Cut)");
-    setBio("High-energy live pop & rap collective bringing massive Gen-Z turnout.");
+    setBio(tr("High-energy live pop & rap collective bringing massive Gen-Z turnout."));
     setFee("1200");
     setVibe(["energetic", "bold", "authentic"]);
     setInterests(["music", "pop", "hiphop", "festivals"]);
@@ -210,62 +225,67 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <div className="roll" />
       <div className={`${wrap} relative z-10 grid flex-1 items-start gap-8 pt-8 pb-10 md:pt-12 lg:grid-cols-[0.95fr_1.15fr] lg:gap-12`}>
         <div className="lg:sticky lg:top-10">
-          <p className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">creatormatch</p>
+          <div className="flex items-center justify-between gap-4">
+            <p className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">creatormatch</p>
+            <LanguageSelect className="bg-wall/75" />
+          </div>
           <h1 className="display mt-8 text-[clamp(3.4rem,7.2vw,6.8rem)]">
-            {signup ? "Join the casting" : "Start earning money now"}
+            {signup ? tr("Join the casting") : tr("Start earning money now")}
           </h1>
           <p className="mt-6 max-w-[42ch] leading-relaxed md:text-lg">
-            Brands find creators by fit, not by followers. Creators get verified, collaborate through scouts, and reply to public campaigns.
+            {tr("Brands find creators by fit, not by followers. Creators get verified, collaborate through scouts, and reply to public campaigns.")}
           </p>
         </div>
 
         {submittedRequest ? (
           <div className="rounded-xl bg-wall p-6 md:p-8">
             <span className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold text-ink">
-              Verification in progress
+              {tr("Verification in progress")}
             </span>
-            <h2 className="display mt-3 text-4xl">We&apos;re verifying your account</h2>
+            <h2 className="display mt-3 text-4xl">{tr("We're verifying your account")}</h2>
             <p className="mt-3 text-sm leading-relaxed text-soft">
-              We sent a confirmation email to <strong className="text-ink">{submittedRequest.email}</strong> letting you
-              know your creator profile is under review. Your account (
-              <strong className="text-ink">@{submittedRequest.username}</strong>) will be created and activated as soon
-              as our team gives the final green light.
+              {rich(
+                "We sent a confirmation email to **{email}** letting you know your creator profile is under review. Your account (**@{username}**) will be created and activated as soon as our team gives the final green light.",
+                { email: submittedRequest.email, username: submittedRequest.username },
+              )}
             </p>
 
             <div className="mt-5 rounded-xl bg-floor p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-bold">Step 1: Automated AI Pre-Check</p>
+                <p className="font-bold">{tr("Step 1: Automated AI Pre-Check")}</p>
                 <span
                   className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                     submittedRequest.botReport.status === "green" ? "bg-key text-ink" : "bg-ink text-white"
                   }`}
                 >
                   {submittedRequest.botReport.status === "green"
-                    ? `AI Green Light · ${submittedRequest.botReport.score}/100`
-                    : `Flagged for manual check · ${submittedRequest.botReport.score}/100`}
+                    ? tr("AI Green Light · {score}/100", { score: submittedRequest.botReport.score })
+                    : tr("Flagged for manual check · {score}/100", { score: submittedRequest.botReport.score })}
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-soft">{submittedRequest.botReport.summary}</p>
+              <p className="mt-2 text-xs leading-relaxed text-soft">{say(submittedRequest.botReport.summary)}</p>
             </div>
 
             <div className="mt-4 rounded-xl border border-line p-4 text-xs text-soft">
-              <p className="font-bold text-ink">Step 2: Manual review by our team</p>
+              <p className="font-bold text-ink">{tr("Step 2: Manual review by our team")}</p>
               <p className="mt-1">
-                Our reviewer received your verified Link Tree (Spotify, Instagram, TikTok, YouTube demo, local buzz).
-                Once approved, you can log in with <strong>{submittedRequest.username}</strong>.
+                {rich(
+                  "Our reviewer received your verified Link Tree (Spotify, Instagram, TikTok, YouTube demo, local buzz). Once approved, you can log in with **{username}**.",
+                  { username: submittedRequest.username },
+                )}
               </p>
             </div>
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/login" className={`${button.primary} flex-1`}>
-                Back to Log in
+                {tr("Back to Log in")}
               </Link>
               <button
                 type="button"
                 onClick={() => setSubmittedRequest(null)}
                 className={button.quiet}
               >
-                Submit another
+                {tr("Submit another")}
               </button>
             </div>
           </div>
@@ -273,7 +293,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <form onSubmit={submit} className="rounded-xl bg-wall p-5 md:p-7" noValidate>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold tracking-wide text-ink">
-              Get verified
+              {tr("Get verified")}
             </p>
             {showArtistVerify && (
               <button
@@ -281,15 +301,15 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                 onClick={fillExampleArtist}
                 className="rounded-full bg-floor px-3.5 py-1.5 text-xs font-bold text-ink hover:bg-key"
               >
-                Fill in an example creator
+                {tr("Fill in an example creator")}
               </button>
             )}
           </div>
-          <h2 className="display mt-3 text-[2rem] md:text-4xl">{signup ? "Create your account" : "Log in"}</h2>
+          <h2 className="display mt-3 text-[2rem] md:text-4xl">{signup ? tr("Create your account") : tr("Log in")}</h2>
 
           {signup && (
             <fieldset className="mt-5">
-              <legend className="text-sm font-bold">Who are you?</legend>
+              <legend className="text-sm font-bold">{tr("Who are you?")}</legend>
               <div className="mt-2 grid gap-2.5 sm:grid-cols-2">
                 {ROLES.map((r) => (
                   <label
@@ -297,8 +317,8 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                     className="flex cursor-pointer flex-col rounded-md border-[1.5px] border-ink/25 p-3.5 hover:border-ink has-checked:border-ink has-checked:bg-key/25 has-checked:outline-2 has-checked:outline-ink"
                   >
                     <input type="radio" name="role" value={r.id} checked={role === r.id} onChange={() => setRole(r.id)} className="sr-only" />
-                    <span className="font-bold">{r.title}</span>
-                    <span className="mt-1 text-xs leading-snug text-soft">{r.text}</span>
+                    <span className="font-bold">{say(r.title)}</span>
+                    <span className="mt-1 text-xs leading-snug text-soft">{say(r.text)}</span>
                   </label>
                 ))}
               </div>
@@ -308,7 +328,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <div className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
               <label className="block text-sm font-bold" htmlFor="username">
-                Username{signup && <span className="text-alert"> *</span>}
+                {tr("Username")}{signup && <span className="text-alert"> *</span>}
               </label>
               <input
                 id="username"
@@ -323,7 +343,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             </div>
             <div>
               <label className="block text-sm font-bold" htmlFor="password">
-                Password{signup && <span className="text-alert"> *</span>}
+                {tr("Password")}{signup && <span className="text-alert"> *</span>}
               </label>
               <input
                 id="password"
@@ -338,7 +358,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           </div>
           {signup && (
             <p className="mt-1.5 text-xs text-soft">
-              Username: 3–30 chars (letters, numbers, dots, dashes). Password: at least 6 characters.
+              {tr("Username: 3–30 chars (letters, numbers, dots, dashes). Password: at least 6 characters.")}
             </p>
           )}
 
@@ -346,12 +366,12 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           {showArtistVerify && (
             <div className="mt-6 space-y-4 border-t border-line pt-5">
               <div>
-                <p className="text-sm font-bold">Creator verification details</p>
-                <p className="text-xs text-soft">Scouts and businesses review these exact details.</p>
+                <p className="text-sm font-bold">{tr("Creator verification details")}</p>
+                <p className="text-xs text-soft">{tr("Scouts and businesses review these exact details.")}</p>
               </div>
 
               <label className="block text-sm font-bold">
-                Email (we&apos;ll notify you when verified) <span className="text-alert">*</span>
+                {tr("Email (we'll notify you when verified)")} <span className="text-alert">*</span>
                 <input
                   type="email"
                   required
@@ -364,17 +384,17 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-bold">
-                  Creator or team name <span className="text-alert">*</span>
+                  {tr("Creator or team name")} <span className="text-alert">*</span>
                   <input
                     required
                     value={artistName}
                     onChange={(e) => setArtistName(e.target.value)}
-                    placeholder="e.g. Selly & Global Records"
+                    placeholder={tr("e.g. Selly & Global Records")}
                     className={input}
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  Social handle <span className="text-alert">*</span>
+                  {tr("Social handle")} <span className="text-alert">*</span>
                   <input
                     required
                     value={handle}
@@ -387,21 +407,21 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-bold">
-                  Specialization (instrument / style) <span className="text-alert">*</span>
+                  {tr("Specialization (instrument / style)")} <span className="text-alert">*</span>
                   <input
                     required
                     value={specialization}
                     onChange={(e) => setSpecialization(e.target.value)}
-                    placeholder="e.g. Guitar & vocals, DJ & live synth"
+                    placeholder={tr("e.g. Guitar & vocals, DJ & live synth")}
                     className={input}
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  Stage setup
+                  {tr("Stage setup")}
                   <select value={setup} onChange={(e) => setSetup(e.target.value)} className={input}>
                     {SETUPS.map((s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {say(s)}
                       </option>
                     ))}
                   </select>
@@ -410,41 +430,41 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className="block text-sm font-bold">
-                  City <span className="text-alert">*</span>
+                  {tr("City")} <span className="text-alert">*</span>
                   <input
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder="Bucharest"
+                    placeholder={tr("Bucharest")}
                     className={input}
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  Spotify listeners/mo
+                  {tr("Spotify listeners/mo")}
                   <input
                     type="number"
                     min={0}
                     value={spotifyListeners}
                     onChange={(e) => setSpotifyListeners(e.target.value)}
-                    placeholder="e.g. 4200"
+                    placeholder={tr("e.g. 4200")}
                     className={input}
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  Usual fee (€)
+                  {tr("Usual fee (€)")}
                   <input
                     type="number"
                     min={50}
                     value={fee}
                     onChange={(e) => setFee(e.target.value)}
-                    placeholder="e.g. 400"
+                    placeholder={tr("e.g. 400")}
                     className={input}
                   />
                 </label>
               </div>
 
               <label className="block text-sm font-bold">
-                Spotify or streaming profile URL <span className="text-alert">*</span>
+                {tr("Spotify or streaming profile URL")} <span className="text-alert">*</span>
                 <input
                   required
                   value={spotifyUrl}
@@ -455,41 +475,41 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               </label>
 
               <label className="block text-sm font-bold">
-                Local buzz &amp; proof (school, campus, clubs, local scene) <span className="text-alert">*</span>
+                {tr("Local buzz & proof (school, campus, clubs, local scene)")} <span className="text-alert">*</span>
                 <textarea
                   required
                   rows={2}
                   value={localBuzz}
                   onChange={(e) => setLocalBuzz(e.target.value)}
-                  placeholder="e.g. Known across our university & played 3 packed local club warmups..."
+                  placeholder={tr("e.g. Known across our university & played 3 packed local club warmups...")}
                   className={`${input} resize-none`}
                 />
               </label>
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block text-sm font-bold">
-                  Live demo / track title <span className="text-alert">*</span>
+                  {tr("Live demo / track title")} <span className="text-alert">*</span>
                   <input
                     required
                     value={demoTitle}
                     onChange={(e) => setDemoTitle(e.target.value)}
-                    placeholder="e.g. Midnight Tram (Live Session)"
+                    placeholder={tr("e.g. Midnight Tram (Live Session)")}
                     className={input}
                   />
                 </label>
                 <label className="block text-sm font-bold">
-                  Short creator bio
+                  {tr("Short creator bio")}
                   <input
                     value={bio}
                     onChange={(e) => setBio(e.target.value)}
-                    placeholder="One sentence about your live energy"
+                    placeholder={tr("One sentence about your live energy")}
                     className={input}
                   />
                 </label>
               </div>
 
               <div>
-                <p className="text-xs font-bold">Your sound &amp; scene (pick up to 4)</p>
+                <p className="text-xs font-bold">{tr("Your sound & scene (pick up to 4)")}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {GENRE_INTERESTS.map((g) => {
                     const active = interests.includes(g.id);
@@ -502,7 +522,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                           active ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line"
                         }`}
                       >
-                        {g.label}
+                        {say(g.label)}
                       </button>
                     );
                   })}
@@ -510,7 +530,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
               </div>
 
               <div>
-                <p className="text-xs font-bold">Stage vibe (pick up to 3)</p>
+                <p className="text-xs font-bold">{tr("Stage vibe (pick up to 3)")}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {VIBE_OPTIONS.map((v) => {
                     const active = vibe.includes(v);
@@ -523,7 +543,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
                           active ? "bg-key text-ink" : "bg-floor text-ink hover:bg-line"
                         }`}
                       >
-                        {v}
+                        {VIBE_LABEL[lang][v]}
                       </button>
                     );
                   })}
@@ -534,7 +554,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
 
           {error && (
             <p role="alert" className="mt-4 text-sm font-semibold text-alert">
-              {error}
+              {say(error)}
             </p>
           )}
 
@@ -542,20 +562,20 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
             {busy
               ? signup
                 ? showArtistVerify
-                  ? "Running AI pre-check…"
-                  : "Creating account…"
-                : "Logging in…"
+                  ? tr("Running AI pre-check…")
+                  : tr("Creating account…")
+                : tr("Logging in…")
               : signup
                 ? showArtistVerify
-                  ? "Submit for creator verification"
-                  : "Create business account"
-                : "Log in"}
+                  ? tr("Submit for creator verification")
+                  : tr("Create business account")
+                : tr("Log in")}
           </button>
 
           <p className="mt-5 text-center text-sm">
-            {signup ? "Already have an account? " : "New here? "}
+            {signup ? tr("Already have an account?") : tr("New here?")}{" "}
             <Link href={`${signup ? "/login" : "/signup"}${keepNext}`} className={textLink}>
-              {signup ? "Log in" : "Create an account"}
+              {signup ? tr("Log in") : tr("Create an account")}
             </Link>
           </p>
         </form>

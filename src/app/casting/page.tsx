@@ -12,6 +12,7 @@ import { CheckIcon, PlusIcon, Thumb, button, wrap } from "@/components/ui";
 import { PAPERS } from "@/data/looks";
 import { euro, formatFollowers } from "@/lib/format";
 import { t, type Lang } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { CUT_LINE } from "@/lib/scoring";
 import { post, useStore } from "@/lib/store";
 import { offerFee } from "@/lib/templates";
@@ -21,9 +22,10 @@ const MAX_PICKS = 5;
 type Sort = "fit" | "followers";
 
 export default function CastingPage() {
+  const { say } = usePhrases();
   const store = useStore();
   const router = useRouter();
-  const { brief, matches, picked, lang } = store;
+  const { brief, matches, matchesLang, picked, lang } = store;
   const copy = t(lang).casting;
   const [openId, setOpenId] = useState<string | null>(null);
   const [sort, setSort] = useState<Sort>("fit");
@@ -36,19 +38,24 @@ export default function CastingPage() {
       router.replace("/studio/brief");
       return;
     }
-    if (matches) return;
+    // Text the AI wrote in the other language is written again. The picks stay.
+    if (matches && (!matchesLang || matchesLang === lang)) return;
     let cancelled = false;
-    post<MatchResult>("/api/match", { brief, lang })
-      .then((result) => {
+    post<MatchResult & { source: "ai" | "fallback" }>("/api/match", { brief, lang })
+      .then(({ source, ...result }) => {
         if (cancelled) return;
-        store.update({ matches: result, picked: result.lineup.slice(0, brief.creatorsWanted).map((m) => m.creator.id) });
+        store.update({
+          matches: result,
+          matchesLang: source === "ai" ? lang : null,
+          ...(matches ? {} : { picked: result.lineup.slice(0, brief.creatorsWanted).map((m) => m.creator.id) }),
+        });
       })
-      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : copy.loadError));
+      .catch((e) => !cancelled && !matches && setError(e instanceof Error ? e.message : copy.loadError));
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once the brief is known
-  }, [store.ready, brief, matches, attempt]);
+  }, [store.ready, brief, matches, matchesLang, lang, attempt]);
 
   if (!brief) return <Shell current="casting">{null}</Shell>;
 
@@ -89,7 +96,7 @@ export default function CastingPage() {
       <div className={`${wrap} flex-1 pt-6 pb-40 md:pt-10`}>
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">{copy.title(brief.product)}</h1>
+            <h1 className="display text-[clamp(3.4rem,7vw,6.5rem)]">{copy.title(say(brief.product))}</h1>
             <p className="mt-5 max-w-[58ch] leading-relaxed text-soft md:mt-7">
               {sort === "fit" ? copy.fitSubtitle : copy.followersSubtitle}
             </p>
@@ -117,7 +124,7 @@ export default function CastingPage() {
 
         {error && (
           <div role="alert" className="mt-12">
-            <p className="text-lg font-semibold text-alert">{error}</p>
+            <p className="text-lg font-semibold text-alert">{say(error)}</p>
             <button
               className={`${button.quiet} mt-4`}
               onClick={() => {
@@ -229,6 +236,7 @@ function CompCard({
   onOpen: () => void;
   onPick: () => void;
 }) {
+  const { say } = usePhrases();
   const c = match.creator;
   const copy = t(lang).casting;
   const low = match.fit < CUT_LINE;
@@ -257,7 +265,7 @@ function CompCard({
           {match.fit}
         </p>
       </div>
-      <p className="mt-1.5 text-sm leading-snug font-semibold md:text-base">{match.headline}</p>
+      <p className="mt-1.5 text-sm leading-snug font-semibold md:text-base">{say(match.headline)}</p>
       <p className="mt-0.5 text-sm leading-snug text-soft">
         {formatFollowers(c.followers)} {copy.followers}, {euro(c.fee)}
       </p>

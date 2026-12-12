@@ -70,6 +70,9 @@ type State = {
   matches: MatchResult | null;
   picked: string[];
   campaign: Campaign | null;
+  /** The language the AI wrote them in. Null for our built-in text, which is translated on screen. */
+  matchesLang: Lang | null;
+  campaignLang: Lang | null;
 };
 
 const EMPTY: State = {
@@ -90,6 +93,8 @@ const EMPTY: State = {
   matches: null,
   picked: [],
   campaign: null,
+  matchesLang: null,
+  campaignLang: null,
 };
 
 /** Everything that depends on the brief. Spread this in whenever the brief changes. */
@@ -97,6 +102,8 @@ export const CLEAR_RESULTS = {
   matches: null,
   picked: [],
   campaign: null,
+  matchesLang: null,
+  campaignLang: null,
 } satisfies Partial<State>;
 
 const KEY = "creatormatch:v4";
@@ -156,6 +163,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           matches: parsed.matches ?? null,
           picked: Array.isArray(parsed.picked) ? parsed.picked : [],
           campaign: parsed.campaign ?? null,
+          matchesLang: parsed.matchesLang ?? null,
+          campaignLang: parsed.campaignLang ?? null,
           tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
           myVotes: parsed.myVotes && typeof parsed.myVotes === "object" ? parsed.myVotes : {},
         }));
@@ -250,6 +259,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           matches: state.matches,
           picked: state.picked,
           campaign: state.campaign,
+          matchesLang: state.matchesLang,
+          campaignLang: state.campaignLang,
           tickets: state.tickets,
           myVotes: state.myVotes,
         }),
@@ -257,7 +268,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Storage full or blocked: still works in memory.
     }
-  }, [state.briefText, state.brief, state.matches, state.picked, state.campaign, state.tickets, state.myVotes, ready]);
+  }, [state.briefText, state.brief, state.matches, state.picked, state.campaign, state.matchesLang, state.campaignLang, state.tickets, state.myVotes, ready]);
 
   useEffect(() => {
     document.documentElement.lang = lang;

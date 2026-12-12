@@ -7,6 +7,7 @@ import { getArtistMeta } from "@/data/artists-meta";
 import { getCreator } from "@/data/creators";
 import { euro, formatFollowers, list } from "@/lib/format";
 import { INTEREST_LABEL, t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import type { Match } from "@/lib/types";
@@ -29,6 +30,7 @@ export function CreatorSheet({
   onPick: () => void;
   onClose: () => void;
 }) {
+  const { tr, say } = usePhrases();
   const { lang } = useStore();
   const copy = t(lang).sheet;
   const partLabels = t(lang).home.parts;
@@ -71,7 +73,7 @@ export function CreatorSheet({
             <div>
               {rated && (
                 <div className="mb-2 flex flex-wrap items-center gap-2">
-                  {meta.verified && <VerifiedBadge label="Verified" />}
+                  {meta.verified && <VerifiedBadge label={tr("Verified")} />}
                   <StarRating rating={meta.rating} count={meta.reviewCount} />
                 </div>
               )}
@@ -79,10 +81,10 @@ export function CreatorSheet({
                 {c.name}
               </h2>
               <p className="mt-3 text-soft">
-                {rated ? `${meta.specialization} · ${meta.setup}` : c.niche}
+                {rated ? `${say(meta.specialization)} · ${say(meta.setup)}` : say(c.niche)}
               </p>
               <p className="text-soft">
-                {c.city} · {c.handle}
+                {say(c.city)} · {c.handle}
               </p>
             </div>
             <p className="text-right">
@@ -91,12 +93,12 @@ export function CreatorSheet({
             </p>
           </div>
 
-          <p className="mt-5 leading-relaxed">{c.bio}</p>
+          <p className="mt-5 leading-relaxed">{say(c.bio)}</p>
 
-          <h3 className="mt-7 text-lg font-bold">{match.headline}</h3>
+          <h3 className="mt-7 text-lg font-bold">{say(match.headline)}</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-snug marker:text-soft">
             {match.reasons.map((r) => (
-              <li key={r}>{r}</li>
+              <li key={r}>{say(r)}</li>
             ))}
           </ul>
 

@@ -8,6 +8,7 @@ import { getArtistMeta } from "@/data/artists-meta";
 import { getCreator } from "@/data/creators";
 import { EVENTS } from "@/data/events";
 import { euro } from "@/lib/format";
+import { usePhrases } from "@/lib/phrases";
 import { useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import type { Creator, EventItem, OpenerNominee, SlotSponsorship, TicketOrder } from "@/lib/types";
@@ -19,6 +20,7 @@ import { CloseIcon, StarRating, VerifiedBadge, button, textLink, wrap } from "./
 const CITIES = ["All cities", "Bucharest", "Cluj-Napoca", "Timișoara"] as const;
 
 export function EventsCatalog() {
+  const { tr, say, day, plural } = usePhrases();
   const store = useStore();
   const { user } = useSession();
   const [city, setCity] = useState<string>("All cities");
@@ -41,13 +43,13 @@ export function EventsCatalog() {
       {/* Filter bar */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="display text-[clamp(3rem,6.5vw,5.4rem)]">Upcoming events</h1>
+          <h1 className="display text-[clamp(3rem,6.5vw,5.4rem)]">{tr("Upcoming events")}</h1>
           <p className="mt-2 text-soft">
-            Browse concerts, check verified creator ratings and setups, and grab your tickets.
+            {tr("Browse concerts, check verified creator ratings and setups, and grab your tickets.")}
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by city">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={tr("Filter by city")}>
           {CITIES.map((c) => (
             <button
               key={c}
@@ -57,7 +59,7 @@ export function EventsCatalog() {
                 city === c ? "bg-ink text-white" : "bg-floor text-ink hover:bg-line/70"
               }`}
             >
-              {c}
+              {say(c)}
             </button>
           ))}
           <button
@@ -66,12 +68,12 @@ export function EventsCatalog() {
             className="inline-flex items-center gap-1.5 rounded-full bg-key px-4 py-2 text-sm font-bold text-ink transition-colors hover:bg-ink hover:text-white"
           >
             <span className="size-2 animate-pulse rounded-full bg-current" aria-hidden="true" />
-            Live Stage QR
+            {tr("Live Stage QR")}
           </button>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by genre">
+      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={tr("Filter by genre")}>
         {genres.map((g) => (
           <button
             key={g}
@@ -81,7 +83,7 @@ export function EventsCatalog() {
               genre === g ? "border-ink bg-ink text-white" : "border-line bg-wall text-soft hover:border-ink hover:text-ink"
             }`}
           >
-            {g}
+            {say(g)}
           </button>
         ))}
       </div>
@@ -110,14 +112,14 @@ export function EventsCatalog() {
                 )}
                 <div className="relative z-10 flex h-full flex-col justify-between p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="rounded-full bg-wall/95 px-3 py-1 text-xs font-bold text-ink">{ev.genre}</span>
+                    <span className="rounded-full bg-wall/95 px-3 py-1 text-xs font-bold text-ink">{say(ev.genre)}</span>
                     <span className="rounded-full bg-ink px-3 py-1 text-xs font-bold text-white tabular-nums">
                       {euro(ev.priceEur)}
                     </span>
                   </div>
                   <div className="max-w-[66%] rounded-xl bg-wall/92 p-3 backdrop-blur-xs">
                     <p className="text-xs font-bold uppercase tracking-wide text-soft">
-                      {ev.date} · {ev.time}
+                      {day(ev.date)} · {ev.time}
                     </p>
                     <h3 className="display mt-1 text-2xl leading-[0.9]">{ev.title}</h3>
                   </div>
@@ -127,10 +129,10 @@ export function EventsCatalog() {
               {/* Event details */}
               <div className="flex flex-1 flex-col p-5">
                 <p className="text-sm font-semibold">
-                  {ev.venue}, {ev.city}
-                  <span className="font-normal text-soft"> · Doors {ev.doorsOpen}</span>
+                  {ev.venue}, {say(ev.city)}
+                  <span className="font-normal text-soft"> · {tr("Doors {time}", { time: ev.doorsOpen })}</span>
                 </p>
-                <p className="mt-2 text-sm leading-relaxed text-soft">{ev.description}</p>
+                <p className="mt-2 text-sm leading-relaxed text-soft">{say(ev.description)}</p>
 
                 {/* Headliner row (clickable -> opens ratings & reviews) */}
                 {headliner && headlinerMeta && (
@@ -141,16 +143,16 @@ export function EventsCatalog() {
                         onClick={() => setProfile({ creator: headliner, pitch: false })}
                         className="text-left hover:underline"
                       >
-                        <p className="text-xs font-semibold uppercase tracking-wide text-soft">Headliner</p>
+                        <p className="text-xs font-semibold uppercase tracking-wide text-soft">{tr("Headliner")}</p>
                         <p className="font-bold">{headliner.name}</p>
                         <p className="text-xs text-soft">
-                          {headlinerMeta.specialization} · {headlinerMeta.setup}
+                          {say(headlinerMeta.specialization)} · {say(headlinerMeta.setup)}
                         </p>
                       </button>
                       <div className="shrink-0 text-right">
                         <StarRating rating={headlinerMeta.rating} count={headlinerMeta.reviewCount} />
                         <div className="mt-1 flex justify-end">
-                          <VerifiedBadge label="Verified" />
+                          <VerifiedBadge label={tr("Verified")} />
                         </div>
                       </div>
                     </div>
@@ -159,9 +161,9 @@ export function EventsCatalog() {
 
                 {/* Opening acts */}
                 <div className="mt-3 space-y-1.5 text-sm">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-soft">Opening acts</p>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-soft">{tr("Opening acts")}</p>
                   {baseOpeners.length === 0 && acceptedOpeners.length === 0 ? (
-                    <p className="text-xs text-soft">To be announced — scout currently interviewing.</p>
+                    <p className="text-xs text-soft">{tr("To be announced — scout currently interviewing.")}</p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">
                       {baseOpeners.map((op) => (
@@ -179,7 +181,7 @@ export function EventsCatalog() {
                           key={op.id}
                           className="inline-flex items-center gap-1 rounded-full bg-key px-3 py-1 text-xs font-bold text-ink"
                         >
-                          {op.name} · Confirmed opener
+                          {op.name} · {tr("Confirmed opener")}
                         </span>
                       ))}
                     </div>
@@ -190,9 +192,11 @@ export function EventsCatalog() {
                 {ev.scoutSlot && (
                   <div className="mt-4 space-y-2.5 rounded-lg border border-dashed border-ink/25 bg-floor/60 px-3 py-2.5 text-xs">
                     <div>
-                      <p className="font-bold">Open slot: {ev.scoutSlot.roleTitle}</p>
+                      <p className="font-bold">
+                        {tr("Open slot:")} {say(ev.scoutSlot.roleTitle)}
+                      </p>
                       <p className="mt-0.5 text-soft">
-                        Scout: {ev.scoutSlot.scoutName} ({ev.scoutSlot.scoutTeam})
+                        {tr("Scout:")} {ev.scoutSlot.scoutName} ({say(ev.scoutSlot.scoutTeam)})
                       </p>
                       {isArtist && headliner ? (
                         <button
@@ -200,11 +204,11 @@ export function EventsCatalog() {
                           onClick={() => setProfile({ creator: headliner, pitch: true })}
                           className={`${textLink} mt-1 inline-block text-xs`}
                         >
-                          {store.scoutApplications[ev.id] ? "See your pitch to the scout →" : "Send a pitch to the scout →"}
+                          {store.scoutApplications[ev.id] ? tr("See your pitch to the scout →") : tr("Send a pitch to the scout →")}
                         </button>
                       ) : user?.role !== "business" ? (
                         <Link href="/verify" className={`${textLink} mt-1 inline-block text-xs`}>
-                          Get verified to apply →
+                          {tr("Get verified to apply →")}
                         </Link>
                       ) : null}
                     </div>
@@ -213,15 +217,15 @@ export function EventsCatalog() {
                       (sponsor ? (
                         <div className="rounded-lg bg-key/35 px-3 py-2 text-ink">
                           <div className="flex flex-wrap items-center justify-between gap-1">
-                            <span className="font-bold">Opening slot funded by {sponsor.brandName}</span>
+                            <span className="font-bold">{tr("Opening slot funded by {brand}", { brand: sponsor.brandName })}</span>
                             <span className="font-bold tabular-nums text-key-deep">
-                              {euro(sponsor.amountEur)} covered
+                              {tr("{amount} covered", { amount: euro(sponsor.amountEur) })}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-ink/80">{sponsor.deliverable}</p>
+                          <p className="mt-0.5 text-ink/80">{say(sponsor.deliverable)}</p>
                           {sponsor.perkCode && (
                             <p className="mt-1 font-semibold">
-                              Ticket-holder perk:{" "}
+                              {tr("Ticket-holder perk:")}{" "}
                               <span className="rounded bg-ink px-1.5 py-0.5 font-mono text-[11px] text-white">
                                 {sponsor.perkCode}
                               </span>{" "}
@@ -235,14 +239,14 @@ export function EventsCatalog() {
                                 onClick={() => setSponsorEvent(ev)}
                                 className={`${textLink} text-xs`}
                               >
-                                Edit sponsorship
+                                {tr("Edit sponsorship")}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => store.cancelSponsorship(ev.id).catch(() => {})}
                                 className="text-xs font-semibold text-soft underline decoration-soft/40 underline-offset-2 hover:text-alert"
                               >
-                                Withdraw
+                                {tr("Withdraw")}
                               </button>
                             </div>
                           )}
@@ -253,7 +257,7 @@ export function EventsCatalog() {
                           onClick={() => setSponsorEvent(ev)}
                           className="flex w-full items-center justify-between rounded-lg bg-ink px-3 py-2 text-left text-xs font-bold text-white transition-colors hover:bg-ink/85"
                         >
-                          <span>Sponsor this opening slot</span>
+                          <span>{tr("Sponsor this opening slot")}</span>
                           <span className="tabular-nums text-key">{euro(ev.scoutSlot.feeEur)}+ →</span>
                         </button>
                       ) : null)}
@@ -262,15 +266,17 @@ export function EventsCatalog() {
                     {ev.scoutSlot.slotMode === "voting" && nominees.length > 0 && (
                       <div className="border-t border-ink/15 pt-2.5">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-bold text-ink">Back an opener · Fan signal</span>
+                          <span className="font-bold text-ink">{tr("Back an opener · Fan signal")}</span>
                           <span className="text-[11px] font-semibold tabular-nums text-soft">
-                            {eventVotesTotal} verified vote{eventVotesTotal === 1 ? "" : "s"}
+                            {plural(eventVotesTotal, "verifiedVote")}
                           </span>
                         </div>
                         <p className="mt-0.5 text-[11px] text-soft">
                           {myTicket
-                            ? `Ticket ${myTicket.id} unlocked your vote — fan votes advise the organizer & scout (final call stays with the organizer):`
-                            : "Buy a ticket to cast 1 verified fan vote — helps the organizer & scout choose the final opener."}
+                            ? tr("Ticket {id} unlocked your vote — fan votes advise the organizer & scout (final call stays with the organizer):", {
+                                id: myTicket.id,
+                              })
+                            : tr("Buy a ticket to cast 1 verified fan vote — helps the organizer & scout choose the final opener.")}
                         </p>
                         <div className="mt-2 space-y-1.5">
                           {nominees.slice(0, 4).map((nom) => {
@@ -308,12 +314,12 @@ export function EventsCatalog() {
                                     {nom.name}
                                     {nom.fromStudio && (
                                       <span className="ml-1 rounded bg-ink px-1 py-0.5 text-[9px] text-white">
-                                        Studio
+                                        {tr("Studio")}
                                       </span>
                                     )}
                                   </span>
                                   <span className="shrink-0 font-semibold tabular-nums text-ink">
-                                    {busy ? "Voting…" : isPicked ? `Voted ✓ (${nom.votes})` : `${nom.votes} · ${pct}%`}
+                                    {busy ? tr("Voting…") : isPicked ? `${tr("Voted ✓")} (${nom.votes})` : `${nom.votes} · ${pct}%`}
                                   </span>
                                 </div>
                                 <div className="mt-1 h-1 overflow-hidden rounded-full bg-floor">
@@ -326,7 +332,7 @@ export function EventsCatalog() {
                             );
                           })}
                         </div>
-                        {voteError && <p className="mt-1.5 text-[11px] font-semibold text-alert">{voteError}</p>}
+                        {voteError && <p className="mt-1.5 text-[11px] font-semibold text-alert">{say(voteError)}</p>}
                       </div>
                     )}
                   </div>
@@ -335,14 +341,14 @@ export function EventsCatalog() {
                 {/* Ticket action */}
                 <div className="mt-auto flex items-center justify-between gap-3 pt-5">
                   <span className="text-xs font-semibold text-soft tabular-nums">
-                    {Math.max(1, ev.ticketsLeft - boughtCount)} tickets left
+                    {tr("{tickets} left", { tickets: plural(Math.max(1, ev.ticketsLeft - boughtCount), "ticket") })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setTicketEvent(ev)}
                     className={`${button.primary} min-h-10 px-5 text-sm`}
                   >
-                    Buy ticket · {euro(ev.priceEur)}
+                    {tr("Buy ticket")} · {euro(ev.priceEur)}
                   </button>
                 </div>
               </div>
@@ -355,7 +361,7 @@ export function EventsCatalog() {
       {store.tickets.length > 0 && (
         <section id="my-tickets" className="mt-14 rounded-2xl bg-floor p-6 md:p-8" aria-labelledby="tickets-heading">
           <h2 id="tickets-heading" className="display text-4xl">
-            Your tickets
+            {tr("Your tickets")}
           </h2>
           <ul className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {store.tickets.map((t) => {
@@ -364,14 +370,18 @@ export function EventsCatalog() {
               return (
                 <li key={t.id} className="rounded-xl bg-wall p-4 shadow-xs">
                   <div className="flex items-center justify-between text-xs font-bold text-key-deep">
-                    <span>CONFIRMED · {t.id}</span>
-                    <span>{t.quantity}× pass</span>
+                    <span>
+                      {tr("CONFIRMED")} · {t.id}
+                    </span>
+                    <span>
+                      {t.quantity}× {tr("pass")}
+                    </span>
                   </div>
                   <p className="mt-2 font-bold">{ev.title}</p>
                   <p className="text-sm text-soft">
-                    {ev.date} · {ev.time} · {ev.venue}, {ev.city}
+                    {day(ev.date)} · {ev.time} · {ev.venue}, {say(ev.city)}
                   </p>
-                  <p className="mt-3 text-sm font-semibold tabular-nums">Paid {euro(t.totalEur)}</p>
+                  <p className="mt-3 text-sm font-semibold tabular-nums">{tr("Paid {amount}", { amount: euro(t.totalEur) })}</p>
                 </li>
               );
             })}
@@ -435,6 +445,7 @@ function TicketSheet({
   onConfirm: (qty: number) => Promise<TicketOrder>;
   onVote: (ticketId: string, nomineeId: string) => Promise<void>;
 }) {
+  const { tr, rich, say, day, plural } = usePhrases();
   const ref = useRef<HTMLDialogElement>(null);
   const [qty, setQty] = useState(1);
   const [saving, setSaving] = useState(false);
@@ -459,18 +470,18 @@ function TicketSheet({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-soft">
-              {event.date} · {event.time}
+              {day(event.date)} · {event.time}
             </p>
             <h2 id="ticket-sheet-title" className="display mt-1 text-4xl">
               {event.title}
             </h2>
             <p className="mt-1 text-sm text-soft">
-              {event.venue}, {event.city}
+              {event.venue}, {say(event.city)}
             </p>
           </div>
           <button
             onClick={() => ref.current?.close()}
-            aria-label="Close"
+            aria-label={tr("Close")}
             className="flex size-11 shrink-0 items-center justify-center rounded-full bg-floor"
           >
             <CloseIcon />
@@ -480,30 +491,32 @@ function TicketSheet({
         {order ? (
           <div className="mt-8 space-y-5">
             <div className="rounded-2xl bg-key p-6">
-              <p className="display text-4xl">You&apos;re in!</p>
+              <p className="display text-4xl">{tr("You're in!")}</p>
               <p className="mt-2 leading-relaxed">
-                {qty} ticket{qty === 1 ? "" : "s"} ({euro(qty * event.priceEur)}) saved to <strong>Your tickets</strong>{" "}
-                (<span className="font-mono text-xs font-bold">{order.id}</span>). Show your pass code at the door from{" "}
-                {event.doorsOpen}.
+                {rich("{tickets} ({amount}) saved to **Your tickets** (**{id}**). Show your pass code at the door from {time}.", {
+                  tickets: plural(qty, "ticket"),
+                  amount: euro(qty * event.priceEur),
+                  id: order.id,
+                  time: event.doorsOpen,
+                })}
               </p>
               {sponsor?.perkCode && (
                 <p className="mt-3 rounded-xl bg-wall/90 px-3.5 py-2.5 text-sm">
-                  <strong>{sponsor.brandName} fan perk unlocked:</strong> use code{" "}
+                  {rich("**{brand} fan perk unlocked:** use code", { brand: sponsor.brandName })}{" "}
                   <span className="rounded bg-ink px-2 py-0.5 font-mono text-xs font-bold text-white">
                     {sponsor.perkCode}
                   </span>{" "}
-                  for {sponsor.product}.
+                  {tr("for {product}.", { product: sponsor.product })}
                 </p>
               )}
             </div>
 
             {nominees.length > 0 && (
               <div className="rounded-2xl border border-line bg-floor p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-soft">Ticket perk unlocked</p>
-                <p className="mt-1 text-lg font-bold">Back who should open {event.title}</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-soft">{tr("Ticket perk unlocked")}</p>
+                <p className="mt-1 text-lg font-bold">{tr("Back who should open {event}", { event: event.title })}</p>
                 <p className="mt-0.5 text-xs text-soft">
-                  Your verified ticket vote signals crowd demand to the concert organizer &amp; scout — the organizer
-                  makes the final lineup call.
+                  {tr("Your verified ticket vote signals crowd demand to the concert organizer & scout — the organizer makes the final lineup call.")}
                 </p>
                 <div className="mt-3 space-y-2">
                   {nominees.slice(0, 4).map((nom) => {
@@ -530,21 +543,21 @@ function TicketSheet({
                       >
                         <div>
                           <p className="font-bold">{nom.name}</p>
-                          <p className="text-xs text-soft">{nom.specialization}</p>
+                          <p className="text-xs text-soft">{say(nom.specialization)}</p>
                         </div>
                         <span className="shrink-0 text-xs font-bold tabular-nums">
-                          {votingId === nom.id ? "Voting…" : picked ? "Voted ✓" : `${nom.votes} votes`}
+                          {votingId === nom.id ? tr("Voting…") : picked ? tr("Voted ✓") : plural(nom.votes, "vote")}
                         </span>
                       </button>
                     );
                   })}
                 </div>
-                {error && <p className="mt-2 text-xs font-semibold text-alert">{error}</p>}
+                {error && <p className="mt-2 text-xs font-semibold text-alert">{say(error)}</p>}
               </div>
             )}
 
             <button type="button" onClick={() => ref.current?.close()} className={`${button.ink} w-full`}>
-              Done
+              {tr("Done")}
             </button>
           </div>
         ) : (
@@ -552,13 +565,13 @@ function TicketSheet({
             <div className="mt-8 rounded-xl bg-floor p-5">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="font-bold">General Admission</p>
-                  <p className="text-sm text-soft">{euro(event.priceEur)} per ticket</p>
+                  <p className="font-bold">{tr("General Admission")}</p>
+                  <p className="text-sm text-soft">{tr("{price} per ticket", { price: euro(event.priceEur) })}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    aria-label="Decrease tickets"
+                    aria-label={tr("Decrease tickets")}
                     onClick={() => setQty((q) => Math.max(1, q - 1))}
                     className="flex size-10 items-center justify-center rounded-full border border-ink/25 bg-wall text-lg font-bold"
                   >
@@ -567,7 +580,7 @@ function TicketSheet({
                   <span className="w-6 text-center text-lg font-bold tabular-nums">{qty}</span>
                   <button
                     type="button"
-                    aria-label="Increase tickets"
+                    aria-label={tr("Increase tickets")}
                     onClick={() => setQty((q) => Math.min(6, q + 1))}
                     className="flex size-10 items-center justify-center rounded-full border border-ink/25 bg-wall text-lg font-bold"
                   >
@@ -576,13 +589,13 @@ function TicketSheet({
                 </div>
               </div>
               <div className="mt-5 flex items-baseline justify-between border-t border-line pt-4">
-                <span className="text-sm font-semibold text-soft">Total</span>
+                <span className="text-sm font-semibold text-soft">{tr("Total")}</span>
                 <span className="display text-4xl tabular-nums">{euro(qty * event.priceEur)}</span>
               </div>
             </div>
 
             <div className="mt-auto pt-8">
-              {error && <p className="mb-3 text-sm font-semibold text-alert">{error}</p>}
+              {error && <p className="mb-3 text-sm font-semibold text-alert">{say(error)}</p>}
               <button
                 type="button"
                 disabled={saving}
@@ -600,7 +613,7 @@ function TicketSheet({
                 }}
                 className={`${button.primary} w-full`}
               >
-                {saving ? "Saving ticket…" : `Confirm ${qty} ticket${qty === 1 ? "" : "s"} · ${euro(qty * event.priceEur)}`}
+                {saving ? tr("Saving ticket…") : tr("Confirm {tickets} · {amount}", { tickets: plural(qty, "ticket"), amount: euro(qty * event.priceEur) })}
               </button>
             </div>
           </>
@@ -642,13 +655,14 @@ function SponsorSheet({
     perkCode: string;
   }) => Promise<void>;
 }) {
+  const { tr, rich, say } = usePhrases();
   const slot = event.scoutSlot!;
   const ref = useRef<HTMLDialogElement>(null);
   const [brandName, setBrandName] = useState(existing?.brandName ?? defaultBrand);
   const [product, setProduct] = useState(existing?.product ?? "");
   const [amountEur, setAmountEur] = useState(String(existing?.amountEur ?? slot.feeEur));
   const [deliverable, setDeliverable] = useState(
-    existing?.deliverable ?? "1 soundcheck TikTok/Reel + 2 backstage stories tagging our brand",
+    existing?.deliverable ?? tr("1 soundcheck TikTok/Reel + 2 backstage stories tagging our brand"),
   );
   const [perkCode, setPerkCode] = useState(existing?.perkCode ?? "");
   const [saving, setSaving] = useState(false);
@@ -664,7 +678,7 @@ function SponsorSheet({
     setBrandName(defaultBrand || "Halcyon");
     setProduct("Pulse Portable Speaker");
     setAmountEur(String(slot.feeEur));
-    setDeliverable("1 soundcheck TikTok/Reel + 2 backstage stories + logo shoutout on stage");
+    setDeliverable(tr("1 soundcheck TikTok/Reel + 2 backstage stories + logo shoutout on stage"));
     setPerkCode("STAGE15");
   }
 
@@ -680,19 +694,20 @@ function SponsorSheet({
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-bold uppercase tracking-wide text-soft">
-              Sponsor opening act · {event.venue}, {event.city}
+              {tr("Sponsor opening act")} · {event.venue}, {say(event.city)}
             </p>
             <h2 id="sponsor-sheet-title" className="display mt-1 text-4xl">
               {event.title}
             </h2>
             <p className="mt-1 text-sm text-soft">
-              Fund the emerging artist&apos;s {euro(slot.feeEur)} opening fee in exchange for authentic concert-night
-              content.
+              {tr("Fund the emerging artist's {fee} opening fee in exchange for authentic concert-night content.", {
+                fee: euro(slot.feeEur),
+              })}
             </p>
           </div>
           <button
             onClick={() => ref.current?.close()}
-            aria-label="Close"
+            aria-label={tr("Close")}
             className="flex size-11 shrink-0 items-center justify-center rounded-full bg-floor"
           >
             <CloseIcon />
@@ -701,14 +716,15 @@ function SponsorSheet({
 
         {done ? (
           <div className="mt-8 rounded-2xl bg-key p-6">
-            <p className="display text-4xl">Slot sponsored!</p>
+            <p className="display text-4xl">{tr("Slot sponsored!")}</p>
             <p className="mt-2 leading-relaxed">
-              <strong>{brandName}</strong> is now live as the presenting sponsor for <strong>{event.title}</strong>&apos;s
-              opening act ({euro(Number(amountEur))} artist fee guaranteed). Fans, scouts, and applying artists see it
-              immediately.
+              {rich(
+                "**{brand}** is now live as the presenting sponsor for the opening act at **{event}** ({fee} artist fee guaranteed). Fans, scouts, and applying artists see it immediately.",
+                { brand: brandName, event: event.title, fee: euro(Number(amountEur)) },
+              )}
             </p>
             <button type="button" onClick={() => ref.current?.close()} className={`${button.ink} mt-6 w-full`}>
-              Done
+              {tr("Done")}
             </button>
           </div>
         ) : (
@@ -737,35 +753,35 @@ function SponsorSheet({
           >
             <div className="flex items-center justify-between rounded-xl bg-floor px-4 py-3 text-xs">
               <span>
-                Artist opening fee: <strong className="tabular-nums">{euro(slot.feeEur)}</strong> · {slot.setLength}
+                {tr("Artist opening fee:")} <strong className="tabular-nums">{euro(slot.feeEur)}</strong> · {say(slot.setLength)}
               </span>
               <button
                 type="button"
                 onClick={fillExample}
                 className="rounded-full bg-wall px-3 py-1 font-bold text-ink hover:bg-key"
               >
-                Fill example
+                {tr("Fill example")}
               </button>
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm font-bold">
-                Brand name
+                {tr("Brand name")}
                 <input
                   required
                   value={brandName}
                   onChange={(e) => setBrandName(e.target.value)}
-                  placeholder="e.g. Halcyon"
+                  placeholder={tr("e.g. Halcyon")}
                   className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 text-sm font-normal focus:border-ink focus:outline-none"
                 />
               </label>
               <label className="block text-sm font-bold">
-                Product / drop featured
+                {tr("Product / drop featured")}
                 <input
                   required
                   value={product}
                   onChange={(e) => setProduct(e.target.value)}
-                  placeholder="e.g. Pulse Speaker"
+                  placeholder={tr("e.g. Pulse Speaker")}
                   className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 text-sm font-normal focus:border-ink focus:outline-none"
                 />
               </label>
@@ -773,7 +789,7 @@ function SponsorSheet({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm font-bold">
-                Artist fee funded (€)
+                {tr("Artist fee funded (€)")}
                 <input
                   required
                   type="number"
@@ -785,18 +801,18 @@ function SponsorSheet({
                 />
               </label>
               <label className="block text-sm font-bold">
-                Ticket-holder perk code <span className="font-normal text-soft">(optional)</span>
+                {tr("Ticket-holder perk code")} <span className="font-normal text-soft">{tr("(optional)")}</span>
                 <input
                   value={perkCode}
                   onChange={(e) => setPerkCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. STAGE15"
+                  placeholder={tr("e.g. STAGE15")}
                   className="mt-1 block w-full rounded-lg border-[1.5px] border-ink/20 bg-wall px-3 py-2 font-mono text-sm font-normal uppercase focus:border-ink focus:outline-none"
                 />
               </label>
             </div>
 
             <label className="block text-sm font-bold">
-              What the opening artist posts in exchange
+              {tr("What the opening artist posts in exchange")}
               <textarea
                 required
                 rows={2}
@@ -806,15 +822,15 @@ function SponsorSheet({
               />
             </label>
 
-            {error && <p className="text-sm font-semibold text-alert">{error}</p>}
+            {error && <p className="text-sm font-semibold text-alert">{say(error)}</p>}
 
             <div className="mt-auto pt-4">
               <button type="submit" disabled={saving} className={`${button.primary} w-full`}>
                 {saving
-                  ? "Publishing sponsorship…"
+                  ? tr("Publishing sponsorship…")
                   : existing
-                    ? `Update sponsorship · ${euro(Number(amountEur) || slot.feeEur)}`
-                    : `Fund opening slot · ${euro(Number(amountEur) || slot.feeEur)}`}
+                    ? `${tr("Update sponsorship")} · ${euro(Number(amountEur) || slot.feeEur)}`
+                    : `${tr("Fund opening slot")} · ${euro(Number(amountEur) || slot.feeEur)}`}
               </button>
             </div>
           </form>

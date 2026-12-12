@@ -7,6 +7,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n";
+import { usePhrases } from "@/lib/phrases";
 import { useRequireRole, useSession, type Access } from "@/lib/session";
 import { DEV_PROFILE, post, useStore } from "@/lib/store";
 import type { DevView, SessionUser } from "@/lib/types";
@@ -61,6 +62,7 @@ const DEV_MODES: { id: DevView; label: string }[] = [
 ];
 
 export function Shell({ current, role = "business", children }: { current: Step; role?: Access; children: React.ReactNode }) {
+  const { tr } = usePhrases();
   const { brief, picked, scoutApplications, lang } = useStore();
   const copy = t(lang).nav;
   const { user: session, unread } = useSession();
@@ -68,7 +70,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
   const isDevFull = Boolean(session?.isDeveloper && session.devView === "developer");
 
   const tabs: Tab[] = isDevFull
-    ? [{ id: "verify", label: "Review Queue", href: "/dev", ready: true, active: current === "dev" }]
+    ? [{ id: "verify", label: tr("Review Queue"), href: "/dev", ready: true, active: current === "dev" }]
     : [
         { id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" },
         { id: "events", label: copy.events, href: "/events", ready: true, active: current === "events" },
@@ -167,6 +169,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
 }
 
 function DevModeBar({ currentView }: { currentView: DevView }) {
+  const { tr, say } = usePhrases();
   const { switchDevMode } = useSession();
   const store = useStore();
   const router = useRouter();
@@ -187,7 +190,7 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
     <div className="bg-ink text-white">
       <div className={`${wrap} flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs`}>
         <span className="font-bold tracking-wide text-key">DEV MODE · regele</span>
-        <div className="flex items-center gap-1" role="group" aria-label="Switch developer preview mode">
+        <div className="flex items-center gap-1" role="group" aria-label={tr("Switch developer preview mode")}>
           {DEV_MODES.map((m) => (
             <button
               key={m.id}
@@ -197,7 +200,7 @@ function DevModeBar({ currentView }: { currentView: DevView }) {
                 currentView === m.id ? "bg-key text-ink" : "text-white/80 hover:bg-white/15 hover:text-white"
               }`}
             >
-              {m.label}
+              {say(m.label)}
             </button>
           ))}
         </div>
