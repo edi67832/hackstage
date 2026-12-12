@@ -28,7 +28,7 @@ export function OfferScreen() {
   useEffect(() => {
     if (!store.ready) return;
     if (!brief || !creator) {
-      router.replace("/");
+      router.replace("/studio/brief");
       return;
     }
     if (offer) return;

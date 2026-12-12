@@ -31,7 +31,7 @@ export default function CastingPage() {
   useEffect(() => {
     if (!store.ready) return;
     if (!brief) {
-      router.replace("/");
+      router.replace("/studio/brief");
       return;
     }
     if (matches) return;

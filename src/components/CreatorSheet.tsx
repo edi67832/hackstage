@@ -8,8 +8,9 @@ import { euro, formatFollowers, list } from "@/lib/format";
 import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
 import type { Match } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
+import { getArtistMeta } from "@/data/artists-meta";
 import { Figure, paperOf } from "./Portrait";
-import { CloseIcon, button } from "./ui";
+import { CloseIcon, StarRating, VerifiedBadge, button } from "./ui";
 
 const PARTS = [
   ["audience", "Audience"],
@@ -34,6 +35,7 @@ export function CreatorSheet({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const c = match.creator;
+  const meta = getArtistMeta(c);
 
   useEffect(() => {
     const dialog = ref.current;
@@ -66,13 +68,19 @@ export function CreatorSheet({
         <div className="flex-1 px-5 pt-6 pb-6 md:px-8">
           <div className="flex items-start justify-between gap-4">
             <div>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                {meta.verified && <VerifiedBadge label="Verified" />}
+                <StarRating rating={meta.rating} count={meta.reviewCount} />
+              </div>
               <h2 id="sheet-name" className="display text-5xl">
                 {c.name}
               </h2>
               <p className="mt-3 text-soft">
-                {c.niche}, {c.city}
+                {meta.specialization} · {meta.setup}
               </p>
-              <p className="text-soft">{c.handle}</p>
+              <p className="text-soft">
+                {c.city} · {c.handle}
+              </p>
             </div>
             <p className="text-right">
               <span className="display block text-6xl">{match.fit}</span>

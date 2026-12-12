@@ -1,13 +1,33 @@
 "use client";
 
 // One shared state for the demo flow, kept in sessionStorage so a refresh
-// mid-pitch doesn't lose anything. No login, no database.
+// mid-pitch doesn't lose anything. Starts as a Client account by default;
+// completing verification unlocks the Artist / Business Studio.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import type { Brief, Campaign, MatchResult, Offer } from "./types";
+import type {
+  AccountRole,
+  Brief,
+  Campaign,
+  MatchResult,
+  Offer,
+  ScoutApplication,
+  ScoutApplicationStatus,
+  TicketOrder,
+  VerifiedArtistProfile,
+} from "./types";
 
 export type Answer = "accepted" | "declined" | "suggested";
 
 type State = {
+  /** Everyone starts as a client. Completing /verify unlocks "artist". */
+  accountRole: AccountRole;
+  verifiedProfile: VerifiedArtistProfile | null;
+  tickets: TicketOrder[];
+  /** Keyed by eventId */
+  scoutApplications: Record<string, ScoutApplication>;
+  /** Keyed by eventId -> list of extra accepted opening act names/ids */
+  acceptedOpeningActs: Record<string, { id: string; name: string; specialization: string }[]>;
+  // Existing Brief -> Casting -> Campaign -> Offer business state:
   briefText: string;
   brief: Brief | null;
   matches: MatchResult | null;
@@ -20,6 +40,11 @@ type State = {
 };
 
 const EMPTY: State = {
+  accountRole: "client",
+  verifiedProfile: null,
+  tickets: [],
+  scoutApplications: {},
+  acceptedOpeningActs: {},
   briefText: "",
   brief: null,
   matches: null,
@@ -40,12 +65,17 @@ export const CLEAR_RESULTS = {
   campaign: null,
 } satisfies Partial<State>;
 
-const KEY = "creatormatch:v2";
+const KEY = "creatormatch:v3";
 
 type Store = State & {
   ready: boolean;
   update: (patch: Partial<State>) => void;
   reset: () => void;
+  buyTickets: (eventId: string, quantity: number, priceEur: number) => TicketOrder;
+  completeVerification: (profile: VerifiedArtistProfile) => void;
+  setAccountRole: (role: AccountRole) => void;
+  saveScoutApplication: (app: ScoutApplication) => void;
+  respondToScoutOffer: (eventId: string, status: ScoutApplicationStatus, counterNote?: string) => void;
 };
 
 const Ctx = createContext<Store | null>(null);
@@ -75,9 +105,86 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [state, ready]);
 
   const update = useCallback((patch: Partial<State>) => setState((s) => ({ ...s, ...patch })), []);
-  const reset = useCallback(() => setState(EMPTY), []);
+  const reset = useCallback(() => setState((s) => ({ ...s, ...CLEAR_RESULTS, brief: null, briefText: "" })), []);
 
-  const value = useMemo(() => ({ ...state, ready, update, reset }), [state, ready, update, reset]);
+  const buyTickets = useCallback((eventId: string, quantity: number, priceEur: number) => {
+    const order: TicketOrder = {
+      id: `TKT-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+      eventId,
+      quantity,
+      totalEur: quantity * priceEur,
+      purchasedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" }),
+    };
+    setState((s) => ({ ...s, tickets: [order, ...s.tickets] }));
+    return order;
+  }, []);
+
+  const completeVerification = useCallback((profile: VerifiedArtistProfile) => {
+    setState((s) => ({
+      ...s,
+      verifiedProfile: profile,
+      accountRole: "artist",
+    }));
+  }, []);
+
+  const setAccountRole = useCallback((role: AccountRole) => {
+    setState((s) => ({ ...s, accountRole: role }));
+  }, []);
+
+  const saveScoutApplication = useCallback((app: ScoutApplication) => {
+    setState((s) => ({
+      ...s,
+      scoutApplications: { ...s.scoutApplications, [app.eventId]: app },
+    }));
+  }, []);
+
+  const respondToScoutOffer = useCallback((eventId: string, status: ScoutApplicationStatus, counterNote?: string) => {
+    setState((s) => {
+      const existing = s.scoutApplications[eventId];
+      if (!existing) return s;
+      const updatedApp: ScoutApplication = {
+        ...existing,
+        status,
+        counterNote: status === "suggested" ? counterNote?.trim() : undefined,
+      };
+      const nextActs = { ...s.acceptedOpeningActs };
+      if (status === "accepted" && s.verifiedProfile) {
+        const current = nextActs[eventId] ?? [];
+        if (!current.some((a) => a.id === s.verifiedProfile!.id)) {
+          nextActs[eventId] = [
+            ...current,
+            {
+              id: s.verifiedProfile.id,
+              name: s.verifiedProfile.name,
+              specialization: s.verifiedProfile.specialization,
+            },
+          ];
+        }
+      } else if (s.verifiedProfile && nextActs[eventId]) {
+        nextActs[eventId] = nextActs[eventId].filter((a) => a.id !== s.verifiedProfile!.id);
+      }
+      return {
+        ...s,
+        scoutApplications: { ...s.scoutApplications, [eventId]: updatedApp },
+        acceptedOpeningActs: nextActs,
+      };
+    });
+  }, []);
+
+  const value = useMemo(
+    () => ({
+      ...state,
+      ready,
+      update,
+      reset,
+      buyTickets,
+      completeVerification,
+      setAccountRole,
+      saveScoutApplication,
+      respondToScoutOffer,
+    }),
+    [state, ready, update, reset, buyTickets, completeVerification, setAccountRole, saveScoutApplication, respondToScoutOffer],
+  );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

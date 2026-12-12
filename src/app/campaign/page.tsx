@@ -29,7 +29,7 @@ export default function CampaignPage() {
   useEffect(() => {
     if (!store.ready) return;
     if (!brief || picked.length === 0) {
-      router.replace(brief ? "/casting" : "/");
+      router.replace(brief ? "/casting" : "/studio/brief");
       return;
     }
     if (campaign) return;
@@ -183,7 +183,7 @@ export default function CampaignPage() {
               className={`${button.quiet} max-md:w-full`}
               onClick={() => {
                 store.reset();
-                router.push("/");
+                router.push("/studio/brief");
               }}
             >
               Start a new brief
