@@ -6,6 +6,12 @@
 
 CREATORMATCH helps brands find the right content creators without hours of searching through social media. A brand describes its launch in plain words, and the app matches it with creators by audience, content, style and budget, then turns the picks into a campaign. Creators get offers that suit them, and a real say in the answer.
 
+## Promo Video
+
+[![Watch the CREATORMATCH 24s Promo Video with Voiceover](promo-video/promo_thumbnail.png)](https://github.com/edi67832/hackstage/blob/main/promo-video/creatormatch_promo_24s_voiceover.mp4)
+
+▶ **[Watch the 24s promo video with voiceover (`promo-video/creatormatch_promo_24s_voiceover.mp4`)](promo-video/creatormatch_promo_24s_voiceover.mp4)**
+
 ## How it works
 
 Events and artists are open to everyone. The rest needs an account (`/login`, or `/signup` to make one), which is either a **business** or a **creator**. Both land on their **Dashboard** (`/dashboard`).
