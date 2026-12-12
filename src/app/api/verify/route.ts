@@ -36,6 +36,19 @@ export async function POST(request: Request) {
     ? body.interests.filter((i: unknown): i is Interest => typeof i === "string" && VALID_INTERESTS.has(i)).slice(0, 4)
     : [];
 
+  const rawSpotifyUrl = typeof body?.spotifyUrl === "string" ? body.spotifyUrl.trim().slice(0, 300) : "";
+  let spotifyUrl = "https://open.spotify.com/artist/verified";
+  if (rawSpotifyUrl) {
+    let parsedUrl: URL | null = null;
+    try {
+      parsedUrl = new URL(rawSpotifyUrl);
+    } catch {}
+    if (!parsedUrl || !["http:", "https:"].includes(parsedUrl.protocol)) {
+      return Response.json({ error: "Enter a valid streaming URL starting with https://" }, { status: 400 });
+    }
+    spotifyUrl = parsedUrl.toString();
+  }
+
   const profile: VerifiedArtistProfile = {
     id: typeof body?.id === "string" && body.id.trim() ? body.id.trim().slice(0, 80) : user.creatorId || user.id,
     name,
@@ -43,10 +56,7 @@ export async function POST(request: Request) {
     specialization: typeof body?.specialization === "string" ? body.specialization.trim().slice(0, 160) : "",
     setup: typeof body?.setup === "string" && body.setup.trim() ? body.setup.trim().slice(0, 60) : "Solo",
     city: typeof body?.city === "string" && body.city.trim() ? body.city.trim().slice(0, 80) : "Bucharest",
-    spotifyUrl:
-      typeof body?.spotifyUrl === "string" && body.spotifyUrl.trim()
-        ? body.spotifyUrl.trim().slice(0, 300)
-        : "https://open.spotify.com/artist/verified",
+    spotifyUrl,
     spotifyListeners: Math.max(0, Math.round(Number(body?.spotifyListeners) || 0)),
     localBuzz: typeof body?.localBuzz === "string" ? body.localBuzz.trim().slice(0, 500) : "",
     demoTitle: typeof body?.demoTitle === "string" && body.demoTitle.trim() ? body.demoTitle.trim().slice(0, 160) : "Live Demo Session",

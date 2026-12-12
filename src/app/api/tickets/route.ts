@@ -3,6 +3,7 @@
 // POST { eventId, quantity } → { ticket }
 import { getEvent } from "@/data/events";
 import { getUser } from "@/lib/server/auth";
+import { rateLimit } from "@/lib/server/rate-limit";
 import * as repo from "@/lib/server/repo";
 
 export async function GET() {
@@ -16,6 +17,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = rateLimit(request, "tickets", 20, 5 * 60 * 1000);
+  if (limited) return limited;
   const user = await getUser();
   const body = await request.json().catch(() => null);
   const eventId = typeof body?.eventId === "string" ? body.eventId.trim() : "";
