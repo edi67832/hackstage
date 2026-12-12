@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PAPERS } from "@/data/looks";
 import { homeFor, useSession } from "@/lib/session";
-import { post, useStore } from "@/lib/store";
+import { DEV_PROFILE, post, useStore } from "@/lib/store";
 import type { Role, SessionUser } from "@/lib/types";
 import { GroupShot } from "./GroupShot";
 import { button, textLink, wrap } from "./ui";
@@ -16,8 +16,16 @@ const input =
   "mt-1.5 block w-full rounded-md border-[1.5px] border-ink/25 bg-wall px-3.5 py-3 text-base hover:border-ink focus:border-ink focus:outline-none";
 
 const ROLES: { id: Role; title: string; text: string }[] = [
-  { id: "business", title: "I'm a business", text: "Find creators who fit your launch and send them offers." },
-  { id: "creator", title: "I'm a creator", text: "Get offers from brands and answer them your way." },
+  {
+    id: "creator",
+    title: "Artist / Creator",
+    text: "Get verified, collaborate with other artists through scouts, and reply to public business campaigns.",
+  },
+  {
+    id: "business",
+    title: "Business",
+    text: "Publish public promotion campaigns, discover fitting artists, and message them directly.",
+  },
 ];
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
@@ -40,18 +48,38 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     e.preventDefault();
     setError("");
     if (signup && !role) {
-      setError("Choose a creator or a business account.");
+      setError("Choose an Artist / Creator or a Business account.");
       return;
     }
     setBusy(true);
     try {
       const { user } = await post<{ user: SessionUser }>(`/api/auth/${mode}`, { username, password, role });
       store.clearAccount({ keepTickets: true });
+      if (user.isDeveloper) {
+        store.completeVerification(DEV_PROFILE);
+      } else if (user.role === "creator") {
+        store.completeVerification({
+          id: user.creatorId ?? user.id,
+          name: user.username,
+          handle: `@${user.username}`,
+          specialization: "Verified Artist / Creator",
+          setup: "Solo",
+          city: "Bucharest",
+          spotifyUrl: `https://open.spotify.com/artist/${user.username}`,
+          spotifyListeners: 4500,
+          localBuzz: "Verified CreatorMatch artist account",
+          demoTitle: "Live Session",
+          vibe: ["authentic", "energetic"],
+          interests: ["music", "pop", "festivals"],
+          fee: 400,
+          bio: `Verified artist account (@${user.username}).`,
+          verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+        });
+      }
       setUser(user);
       await refresh();
-      // A page the other kind of account owns sends them home by itself. New creators fill in
-      // their profile first, unless they came to get verified for the studio.
-      const ready = user.role === "business" || user.listed || next?.startsWith("/verify");
+      const isPublicNext = next === "/" || Boolean(next?.startsWith("/#")) || Boolean(next?.startsWith("/artists"));
+      const ready = isPublicNext || user.isDeveloper || user.role === "business" || user.role === "creator";
       router.replace(next && ready ? next : homeFor(user));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
@@ -64,7 +92,14 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       <div className="roll" />
       <div className={`${wrap} relative z-10 grid flex-1 items-start gap-8 pt-8 pb-10 md:pt-12 lg:grid-cols-[1.1fr_1fr] lg:gap-14`}>
         <div>
-          <p className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">creatormatch</p>
+          <div className="flex items-center justify-between gap-4">
+            <Link href="/" className="font-display text-[1.7rem] leading-none font-extrabold tracking-[-0.04em]">
+              creatormatch
+            </Link>
+            <Link href="/" className={`${textLink} text-sm`}>
+              ← Browse events
+            </Link>
+          </div>
           <h1 className="display mt-8 text-[clamp(3.6rem,8vw,7.6rem)]">
             {signup ? "Join the casting" : "Welcome back to the studio"}
           </h1>
@@ -74,7 +109,10 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
 
         <form onSubmit={submit} className="rounded-xl bg-wall p-5 md:p-7" noValidate>
-          <h2 className="display text-[2rem] md:text-4xl">{signup ? "Create your account" : "Log in"}</h2>
+          <p className="inline-flex rounded-full bg-key px-3 py-1 text-xs font-bold tracking-wide text-ink">
+            Get verified
+          </p>
+          <h2 className="display mt-3 text-[2rem] md:text-4xl">{signup ? "Create your account" : "Log in"}</h2>
 
           {signup && (
             <fieldset className="mt-5">

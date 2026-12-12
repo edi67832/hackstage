@@ -96,6 +96,7 @@ export type Campaign = {
 // ---------- Accounts ----------
 
 export type Role = "creator" | "business";
+export type DevView = "developer" | "creator" | "business";
 
 /** The signed-in user, as the browser sees it. Never carries the password hash. */
 export type SessionUser = {
@@ -106,6 +107,9 @@ export type SessionUser = {
   creatorId?: string;
   /** Creator accounts only: false until the profile form is filled in. */
   listed?: boolean;
+  /** Developer account only (regele / stn): enables mode switching. */
+  isDeveloper?: boolean;
+  devView?: DevView;
 };
 
 export type OfferStatus = "pending" | "accepted" | "declined" | "suggested";
@@ -271,6 +275,12 @@ export type EventItem = {
   scoutSlot?: ScoutSlot;
 };
 
+export type CartItem = {
+  eventId: string;
+  quantity: number;
+  priceEur: number;
+};
+
 export type TicketOrder = {
   id: string;
   eventId: string;
@@ -303,4 +313,29 @@ export type ScoutApplication = {
   status: ScoutApplicationStatus;
   counterNote?: string;
   submittedAt: string;
+};
+
+export type PrivateInvite = {
+  creatorId: string;
+  message: string;
+  sentAt: string;
+};
+
+export type AnnouncementResponse = {
+  artistId: string;
+  artistName: string;
+  artistHandle: string;
+  message: string;
+  proposedFee: number;
+  sentAt: string;
+};
+
+export type PublicAnnouncement = {
+  id: string;
+  brief: Brief;
+  description: string;
+  postedBy: string;
+  postedAt: string;
+  privateInvites: PrivateInvite[];
+  artistResponses: AnnouncementResponse[];
 };

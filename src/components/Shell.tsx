@@ -1,17 +1,17 @@
 "use client";
 
-// Page frame for the whole app: tabs along the top on desktop, a tab bar at the bottom on phones
-// (the same shape an iPhone app would use), and a second row for the steps inside a section.
-// - Everyone, signed in or not: Events and Artists.
-// - Businesses also get Dashboard and Campaigns (Brief, Casting, Campaign, Sent).
-// - Creators also get Dashboard, Offers and the Artist Studio (Open slots, Requests).
-// The frame also keeps each page to its kind of account.
+// Page frame for the whole app:
+// - Guests (logged out): Events and Artists only (no Get Verified until signed in).
+// - Signed-in Client / Fan (unverified): Events, Artists, and Get Verified.
+// - Verified Artist / Creator: Events, Artists, Dashboard, Offers, Studio.
+// - Business: Events, Artists, Dashboard, Campaigns.
+// - Developer (regele / stn only): compact mode switcher to preview Developer, Artist, Business, or Client.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n";
 import { useRequireRole, useSession, type Access } from "@/lib/session";
-import { post, useStore } from "@/lib/store";
-import type { SessionUser } from "@/lib/types";
+import { DEV_PROFILE, post, useStore } from "@/lib/store";
+import type { DevView, SessionUser } from "@/lib/types";
 import { LanguageSelect } from "./LanguageSelect";
 import { Wordmark, wrap } from "./ui";
 
@@ -46,21 +46,52 @@ type Tab = { id: keyof typeof ICONS; label: string; href: string; ready: boolean
 type SubTab = { id: Step; label: string; href: string; ready: boolean; badge?: number };
 
 // Literal class names, so Tailwind can see them.
-const COLUMNS: Record<number, string> = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5" };
+const COLUMNS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-3",
+  4: "grid-cols-4",
+  5: "grid-cols-5",
+  6: "grid-cols-6",
+};
+
+const DEV_MODES: { id: DevView; label: string }[] = [
+  { id: "developer", label: "Developer" },
+  { id: "creator", label: "Artist" },
+  { id: "business", label: "Business" },
+];
 
 export function Shell({ current, role = "business", children }: { current: Step; role?: Access; children: React.ReactNode }) {
-  const { brief, picked, verifiedProfile, scoutApplications, lang } = useStore();
+  const { brief, picked, scoutApplications, lang } = useStore();
   const copy = t(lang).nav;
   const { user: session, unread } = useSession();
   const user = useRequireRole(role);
 
   const tabs: Tab[] = [
-    { id: "events", label: copy.events, href: "/", ready: true, active: current === "events" },
     { id: "artists", label: copy.artists, href: "/artists", ready: true, active: current === "artists" },
   ];
   let subTabs: SubTab[] = [];
 
-  if (session?.role === "business") {
+  const isDevFull = Boolean(session?.isDeveloper && session.devView === "developer");
+
+  const requestCount = Object.keys(scoutApplications).length;
+
+  if (isDevFull) {
+    tabs.push(
+      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
+      { id: "campaigns", label: copy.campaigns, href: "/studio/brief", ready: true, active: CAMPAIGN_STEPS.includes(current), badge: unread },
+      { id: "inbox", label: copy.offers, href: "/inbox", ready: true, active: current === "inbox" },
+      { id: "studio", label: copy.requests, href: "/studio/requests", ready: true, active: STUDIO_STEPS.includes(current), badge: requestCount },
+    );
+    if (CAMPAIGN_STEPS.includes(current)) {
+      subTabs = [
+        { id: "brief", label: copy.brief, href: "/studio/brief", ready: true },
+        { id: "casting", label: copy.casting, href: "/casting", ready: Boolean(brief) },
+        { id: "campaign", label: copy.campaign, href: "/campaign", ready: Boolean(brief) && picked.length > 0 },
+        { id: "campaigns", label: copy.sent, href: "/campaigns", ready: true, badge: unread },
+      ];
+    }
+  } else if (session?.role === "business") {
     tabs.push(
       { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
       { id: "campaigns", label: copy.campaigns, href: "/studio/brief", ready: true, active: CAMPAIGN_STEPS.includes(current), badge: unread },
@@ -74,25 +105,18 @@ export function Shell({ current, role = "business", children }: { current: Step;
       ];
     }
   } else if (session?.role === "creator") {
-    const listed = Boolean(session.listed);
     tabs.push(
-      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: listed, active: current === "dashboard" },
-      { id: "inbox", label: copy.offers, href: "/inbox", ready: listed, active: current === "inbox", badge: unread },
-      { id: "studio", label: copy.studio, href: "/studio", ready: true, active: STUDIO_STEPS.includes(current) },
+      { id: "dashboard", label: copy.dashboard, href: "/dashboard", ready: true, active: current === "dashboard" },
+      { id: "inbox", label: copy.offers, href: "/inbox", ready: true, active: current === "inbox", badge: unread },
+      { id: "studio", label: copy.requests, href: "/studio/requests", ready: true, active: STUDIO_STEPS.includes(current), badge: requestCount },
     );
-    if (STUDIO_STEPS.includes(current) && verifiedProfile) {
-      subTabs = [
-        { id: "studio", label: copy.openSlots, href: "/studio", ready: true },
-        { id: "requests", label: copy.requests, href: "/studio/requests", ready: true, badge: Object.keys(scoutApplications).length },
-      ];
-    }
-  } else if (session === null) {
-    tabs.push({ id: "verify", label: copy.getVerified, href: "/verify", ready: true, active: current === "verify" });
   }
+  // When session === null (logged out): ONLY Events & Artists are shown (Get Verified requires login).
 
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-0">
       <header className="shrink-0">
+        {session?.isDeveloper && <DevModeBar currentView={session.devView ?? "developer"} />}
         <div className={`${wrap} flex h-16 items-center justify-between gap-4 md:h-20`}>
           <Wordmark />
           <nav aria-label={copy.mainLabel} className="hidden gap-5 md:flex lg:gap-8">
@@ -125,7 +149,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
         aria-label={copy.mainLabel}
         className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-wall pb-[env(safe-area-inset-bottom)] md:hidden"
       >
-        <div className={`grid h-16 ${COLUMNS[tabs.length]}`}>
+        <div className={`grid h-16 ${COLUMNS[tabs.length] ?? "grid-cols-5"}`}>
           {tabs.map((tab) => {
             const inner = (
               <>
@@ -151,6 +175,45 @@ export function Shell({ current, role = "business", children }: { current: Step;
           })}
         </div>
       </nav>
+    </div>
+  );
+}
+
+function DevModeBar({ currentView }: { currentView: DevView }) {
+  const { switchDevMode } = useSession();
+  const store = useStore();
+  const router = useRouter();
+
+  async function select(mode: DevView) {
+    if (mode === currentView) return;
+    if (mode === "developer" || mode === "creator") {
+      if (!store.verifiedProfile) store.completeVerification(DEV_PROFILE);
+    }
+    const updated = await switchDevMode(mode);
+    if (!updated) return;
+    if (mode === "business") router.push("/studio/brief");
+    else if (mode === "creator") router.push("/artists");
+  }
+
+  return (
+    <div className="bg-ink text-white">
+      <div className={`${wrap} flex flex-wrap items-center justify-between gap-2 py-1.5 text-xs`}>
+        <span className="font-bold tracking-wide text-key">DEV MODE · regele</span>
+        <div className="flex items-center gap-1" role="group" aria-label="Switch developer preview mode">
+          {DEV_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => select(m.id)}
+              className={`rounded-full px-3 py-1 font-semibold transition-colors ${
+                currentView === m.id ? "bg-key text-ink" : "text-white/80 hover:bg-white/15 hover:text-white"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -187,7 +250,6 @@ function Badge({ count, className = "" }: { count?: number; className?: string }
   );
 }
 
-// Icons on phones, where the wordmark and language switch need the room; words from sm up.
 const accountLink =
   "inline-flex min-h-11 min-w-8 shrink-0 items-center justify-center font-semibold underline decoration-ink/30 decoration-2 underline-offset-4 hover:decoration-ink";
 
@@ -196,17 +258,23 @@ function Account({ user, onProfile }: { user: SessionUser | null | undefined; on
   const { setUser } = useSession();
   const store = useStore();
   const copy = t(store.lang).nav;
+  const cartCount = store.cart.reduce((sum, item) => sum + item.quantity, 0);
   const tickets = store.tickets.reduce((sum, order) => sum + order.quantity, 0);
 
   async function logout() {
     await post("/api/auth/logout", {}).catch(() => undefined);
     store.clearAccount();
     setUser(null);
-    router.replace("/login");
+    router.replace("/");
   }
 
   return (
     <div className="flex min-w-0 items-center gap-2 text-sm sm:gap-4">
+      {cartCount > 0 && (
+        <Link href="/#ticket-cart" className="shrink-0 rounded-full bg-key px-3 py-1.5 text-xs font-bold text-ink">
+          Cart ({cartCount})
+        </Link>
+      )}
       {tickets > 0 && (
         <Link href="/#my-tickets" className="hidden shrink-0 rounded-full bg-floor px-3 py-1.5 font-semibold hover:bg-line/70 lg:inline-flex">
           {copy.tickets(tickets)}
@@ -220,7 +288,7 @@ function Account({ user, onProfile }: { user: SessionUser | null | undefined; on
       )}
       {user && (
         <>
-          {user.role === "creator" ? (
+          {user.role === "creator" && (user.listed || store.verifiedProfile) ? (
             <Link href="/profile" aria-current={onProfile ? "page" : undefined} title={user.username} aria-label={copy.myProfile} className={accountLink}>
               <AccountIcon>{ICONS.artists}</AccountIcon>
               <span className="max-sm:hidden">{copy.myProfile}</span>

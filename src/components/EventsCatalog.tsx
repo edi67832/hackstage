@@ -3,6 +3,7 @@
 // Client-facing Events & Tickets catalog (iabilet-style),
 // open to everyone. Creators also see a way to apply for open slots.
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getArtistMeta } from "@/data/artists-meta";
 import { getCreator } from "@/data/creators";
@@ -18,12 +19,22 @@ import { CloseIcon, StarRating, VerifiedBadge, button, textLink, wrap } from "./
 const CITIES = ["All cities", "Bucharest", "Cluj-Napoca", "Timișoara"] as const;
 
 export function EventsCatalog() {
+  const router = useRouter();
   const store = useStore();
   const { user } = useSession();
+
+  function handleTicketClick(ev: EventItem) {
+    if (!user) {
+      router.push(`/login?next=${encodeURIComponent("/")}`);
+      return;
+    }
+    setTicketEvent(ev);
+  }
   const [city, setCity] = useState<string>("All cities");
   const [genre, setGenre] = useState<string>("All genres");
   const [ticketEvent, setTicketEvent] = useState<EventItem | null>(null);
   const [profileCreator, setProfileCreator] = useState<Creator | null>(null);
+  const [openPitchSheet, setOpenPitchSheet] = useState(false);
 
   const genres = ["All genres", ...Array.from(new Set(EVENTS.map((e) => e.genre)))];
   const filtered = EVENTS.filter(
@@ -178,13 +189,24 @@ export function EventsCatalog() {
                     <p className="mt-0.5 text-soft">
                       Scout: {ev.scoutSlot.scoutName} ({ev.scoutSlot.scoutTeam})
                     </p>
-                    {isArtist ? (
-                      <Link href={`/studio?event=${ev.id}`} className={`${textLink} mt-1 inline-block text-xs`}>
-                        Send pitch to scout in Artist Studio →
-                      </Link>
-                    ) : user?.role !== "business" ? (
+                    {isArtist && headliner ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenPitchSheet(true);
+                          setProfileCreator(headliner);
+                        }}
+                        className={`${textLink} mt-1 inline-block text-xs`}
+                      >
+                        Send pitch to scout →
+                      </button>
+                    ) : user && user.role !== "business" ? (
                       <Link href="/verify" className={`${textLink} mt-1 inline-block text-xs`}>
                         Are you an artist? Get verified to apply →
+                      </Link>
+                    ) : !user ? (
+                      <Link href="/login?next=/verify" className={`${textLink} mt-1 inline-block text-xs`}>
+                        Are you an artist? Log in to get verified →
                       </Link>
                     ) : null}
                   </div>
@@ -197,7 +219,7 @@ export function EventsCatalog() {
                   </span>
                   <button
                     type="button"
-                    onClick={() => setTicketEvent(ev)}
+                    onClick={() => handleTicketClick(ev)}
                     className={`${button.primary} min-h-10 px-5 text-sm`}
                   >
                     Buy ticket · {euro(ev.priceEur)}
@@ -208,6 +230,72 @@ export function EventsCatalog() {
           );
         })}
       </div>
+
+      {/* Ticket Cart — guests can add tickets freely, must log in to pay */}
+      {store.cart.length > 0 && (
+        <section id="ticket-cart" className="mt-14 rounded-2xl border-2 border-ink bg-wall p-6 md:p-8" aria-labelledby="cart-heading">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="cart-heading" className="display text-4xl">
+                Ticket cart
+              </h2>
+              <p className="mt-1 text-sm text-soft">
+                {user
+                  ? "Ready to check out. Confirm payment to save your passes."
+                  : "Your tickets are saved in your cart. Log in or create a free Client / Fan account to pay."}
+              </p>
+            </div>
+            <p className="display text-4xl tabular-nums">
+              {euro(store.cart.reduce((sum, item) => sum + item.quantity * item.priceEur, 0))}
+            </p>
+          </div>
+
+          <ul className="mt-5 divide-y divide-line border-y border-line">
+            {store.cart.map((item) => {
+              const ev = EVENTS.find((e) => e.id === item.eventId);
+              if (!ev) return null;
+              return (
+                <li key={item.eventId} className="flex flex-wrap items-center justify-between gap-3 py-3.5 text-sm">
+                  <div>
+                    <p className="font-bold">
+                      {item.quantity}× {ev.title}
+                    </p>
+                    <p className="text-xs text-soft">
+                      {ev.date} · {ev.time} · {ev.venue}, {ev.city}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="font-bold tabular-nums">{euro(item.quantity * item.priceEur)}</span>
+                    <button
+                      type="button"
+                      onClick={() => store.removeFromCart(item.eventId)}
+                      className="text-xs font-semibold text-soft underline hover:text-alert"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+
+          <div className="mt-5 flex flex-wrap items-center justify-end gap-3">
+            {user ? (
+              <button
+                type="button"
+                onClick={() => store.checkoutCart()}
+                className={button.primary}
+              >
+                Pay &amp; confirm · {euro(store.cart.reduce((sum, item) => sum + item.quantity * item.priceEur, 0))}
+              </button>
+            ) : (
+              <Link href="/login?next=/#ticket-cart" className={button.primary}>
+                Log in to pay · {euro(store.cart.reduce((sum, item) => sum + item.quantity * item.priceEur, 0))}
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Purchased tickets wallet */}
       {store.tickets.length > 0 && (
@@ -240,7 +328,11 @@ export function EventsCatalog() {
       {ticketEvent && (
         <TicketSheet
           event={ticketEvent}
+          signedIn={Boolean(user)}
           onClose={() => setTicketEvent(null)}
+          onAddToCart={(qty) => {
+            store.addToCart(ticketEvent.id, qty, ticketEvent.priceEur);
+          }}
           onConfirm={(qty) => {
             store.buyTickets(ticketEvent.id, qty, ticketEvent.priceEur);
           }}
@@ -250,10 +342,14 @@ export function EventsCatalog() {
       {profileCreator && (
         <ArtistProfileSheet
           creator={profileCreator}
-          onClose={() => setProfileCreator(null)}
+          initialOpenPitch={openPitchSheet}
+          onClose={() => {
+            setProfileCreator(null);
+            setOpenPitchSheet(false);
+          }}
           onSelectEvent={(eventId) => {
             const ev = EVENTS.find((e) => e.id === eventId);
-            if (ev) setTicketEvent(ev);
+            if (ev) handleTicketClick(ev);
           }}
         />
       )}
@@ -263,16 +359,20 @@ export function EventsCatalog() {
 
 function TicketSheet({
   event,
+  signedIn,
   onClose,
+  onAddToCart,
   onConfirm,
 }: {
   event: EventItem;
+  signedIn: boolean;
   onClose: () => void;
+  onAddToCart: (qty: number) => void;
   onConfirm: (qty: number) => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [qty, setQty] = useState(1);
-  const [done, setDone] = useState(false);
+  const [status, setStatus] = useState<"picking" | "added" | "paid">("picking");
 
   useEffect(() => {
     const dialog = ref.current;
@@ -309,7 +409,7 @@ function TicketSheet({
           </button>
         </div>
 
-        {done ? (
+        {status === "paid" ? (
           <div className="mt-8 rounded-2xl bg-key p-6">
             <p className="display text-4xl">You&apos;re in!</p>
             <p className="mt-2 leading-relaxed">
@@ -323,6 +423,24 @@ function TicketSheet({
             >
               Done
             </button>
+          </div>
+        ) : status === "added" ? (
+          <div className="mt-8 rounded-2xl bg-floor p-6">
+            <p className="display text-4xl">Added to cart</p>
+            <p className="mt-2 leading-relaxed text-soft">
+              {qty} ticket{qty === 1 ? "" : "s"} ({euro(qty * event.priceEur)}) added to your cart.{" "}
+              {signedIn ? "You can keep browsing or pay from your cart." : "Log in whenever you're ready to pay."}
+            </p>
+            <div className="mt-6 flex flex-col gap-3">
+              {!signedIn && (
+                <Link href="/login?next=/#ticket-cart" onClick={() => ref.current?.close()} className={`${button.primary} w-full`}>
+                  Log in to pay · {euro(qty * event.priceEur)}
+                </Link>
+              )}
+              <button type="button" onClick={() => ref.current?.close()} className={`${button.quiet} w-full`}>
+                Keep browsing events
+              </button>
+            </div>
           </div>
         ) : (
           <>
@@ -358,17 +476,47 @@ function TicketSheet({
               </div>
             </div>
 
-            <div className="mt-auto pt-8">
-              <button
-                type="button"
-                onClick={() => {
-                  onConfirm(qty);
-                  setDone(true);
-                }}
-                className={`${button.primary} w-full`}
-              >
-                Confirm {qty} ticket{qty === 1 ? "" : "s"} · {euro(qty * event.priceEur)}
-              </button>
+            <div className="mt-auto space-y-3 pt-8">
+              {signedIn ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onConfirm(qty);
+                      setStatus("paid");
+                    }}
+                    className={`${button.primary} w-full`}
+                  >
+                    Pay now · {euro(qty * event.priceEur)}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAddToCart(qty);
+                      setStatus("added");
+                    }}
+                    className={`${button.quiet} w-full`}
+                  >
+                    Add to cart
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onAddToCart(qty);
+                      setStatus("added");
+                    }}
+                    className={`${button.primary} w-full`}
+                  >
+                    Add {qty} ticket{qty === 1 ? "" : "s"} to cart · {euro(qty * event.priceEur)}
+                  </button>
+                  <p className="text-center text-xs text-soft">
+                    You&apos;ll need to log in or sign up before completing payment.
+                  </p>
+                </>
+              )}
             </div>
           </>
         )}

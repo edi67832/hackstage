@@ -67,8 +67,8 @@ export default function ArtistsPage() {
               </p>
               <p className="mt-1 text-sm text-soft">{verifiedProfile.localBuzz}</p>
             </div>
-            <Link href="/studio" className={`${button.ink} mt-4 shrink-0 md:mt-0`}>
-              Open Artist Studio
+            <Link href="/studio/requests" className={`${button.ink} mt-4 shrink-0 md:mt-0`}>
+              Messages &amp; Requests
             </Link>
           </div>
         )}

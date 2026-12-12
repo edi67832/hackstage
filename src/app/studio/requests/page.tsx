@@ -59,8 +59,8 @@ export default function StudioRequestsPage() {
               plan a quick Zoom and schedule the physical audition.
             </p>
           </div>
-          <Link href="/studio" className={button.quiet}>
-            Browse open slots
+          <Link href="/artists" className={button.quiet}>
+            Browse artists &amp; scouts
           </Link>
         </div>
 
@@ -70,8 +70,8 @@ export default function StudioRequestsPage() {
             <p className="mt-2 text-sm text-soft">
               Pick an open concert slot in Artist Studio and send your first pitch with your verified artist profile.
             </p>
-            <Link href="/studio" className={`${button.primary} mt-6`}>
-              Explore open concert slots
+            <Link href="/artists" className={`${button.primary} mt-6`}>
+              Browse artists &amp; scouts
             </Link>
           </div>
         ) : (
