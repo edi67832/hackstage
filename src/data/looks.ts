@@ -1,0 +1,114 @@
+// How each demo creator is drawn. Pure data, so a future iPhone app can reuse it.
+// Swap any value to restyle a portrait; the drawing code lives in components/Portrait.tsx.
+
+/** Studio backdrop papers. */
+export const PAPERS = {
+  blush: "#f7c1cf",
+  marigold: "#f7b733",
+  coral: "#f57f68",
+  sky: "#97ccee",
+  lilac: "#c2aeea",
+} as const;
+export type Paper = keyof typeof PAPERS;
+
+export type Hair =
+  | "crop"
+  | "quiff"
+  | "curls"
+  | "afro"
+  | "long"
+  | "wavy"
+  | "bob"
+  | "bun"
+  | "pony"
+  | "braids"
+  | "buzz"
+  | "mullet"
+  | "shag"
+  | "bald";
+export type Top = "tee" | "stripes" | "roll" | "hoodie" | "collar" | "blazer" | "tank" | "dungarees";
+export type Mouth = "smile" | "grin" | "closed" | "smirk" | "open";
+export type Eyes = "open" | "happy" | "side" | "low";
+export type Extra =
+  | "headphones"
+  | "neckphones"
+  | "headset"
+  | "glasses"
+  | "shades"
+  | "hoops"
+  | "drops"
+  | "beanie"
+  | "cap"
+  | "bucket"
+  | "beard"
+  | "moustache"
+  | "stubble"
+  | "freckles"
+  | "blushed"
+  | "camera"
+  | "mic"
+  | "board"
+  | "flower"
+  | "chain"
+  | "towel";
+
+export type Look = {
+  paper: Paper;
+  skin: string;
+  hair: Hair;
+  hairColor: string;
+  top: Top;
+  topColor: string;
+  topAccent: string;
+  mouth: Mouth;
+  eyes: Eyes;
+  lip?: string;
+  face?: "oval" | "square" | "round";
+  /** Head tilt in degrees. */
+  tilt?: number;
+  extras?: Extra[];
+  extraColor?: string;
+};
+
+const FAIR = "#f6cfb5";
+const PEACH = "#edb793";
+const TAN = "#d59a70";
+const OLIVE = "#c58a5e";
+const BROWN = "#9c6240";
+
+const BLACK = "#2a1b2b";
+const DARK = "#4a2a22";
+const CHESTNUT = "#7c3f26";
+const COPPER = "#c2552b";
+const BLOND = "#eac173";
+
+const PLUM = "#35102a";
+const WHITE = "#fffaf4";
+const COBALT = "#2f55d4";
+const TOMATO = "#e2432f";
+const PINE = "#1f5c4d";
+const SUN = "#ffcf4a";
+const PINK = "#f28bb0";
+
+export const LOOKS: Record<string, Look> = {
+  "david-radu": { paper: "marigold", skin: TAN, hair: "curls", hairColor: BLACK, top: "tee", topColor: COBALT, topAccent: WHITE, mouth: "smirk", eyes: "low", face: "square", tilt: -4, extras: ["stubble", "neckphones"], extraColor: PLUM },
+  "alexia-stan": { paper: "sky", skin: PEACH, hair: "wavy", hairColor: BLOND, top: "tank", topColor: TOMATO, topAccent: WHITE, mouth: "grin", eyes: "happy", tilt: 5, extras: ["hoops", "blushed"], extraColor: SUN },
+  "bianca-neagu": { paper: "lilac", skin: FAIR, hair: "shag", hairColor: COPPER, top: "stripes", topColor: WHITE, topAccent: PINE, mouth: "open", eyes: "happy", tilt: -6, extras: ["freckles", "mic"], extraColor: PLUM },
+  "vlad-munteanu": { paper: "coral", skin: OLIVE, hair: "buzz", hairColor: BLACK, top: "hoodie", topColor: WHITE, topAccent: "#d9cfd6", mouth: "closed", eyes: "low", face: "square", tilt: 3, extras: ["beard", "chain"], extraColor: SUN },
+  "ilinca-dobre": { paper: "blush", skin: BROWN, hair: "bun", hairColor: BLACK, top: "tank", topColor: COBALT, topAccent: WHITE, mouth: "grin", eyes: "open", tilt: 6, extras: ["hoops"], extraColor: SUN },
+  "tudor-marin": { paper: "sky", skin: PEACH, hair: "crop", hairColor: CHESTNUT, top: "collar", topColor: SUN, topAccent: TOMATO, mouth: "grin", eyes: "open", tilt: -3, extras: ["bucket", "stubble"], extraColor: PINE },
+  "teodora-lazar": { paper: "coral", skin: FAIR, hair: "bob", hairColor: BLACK, top: "roll", topColor: PLUM, topAccent: "#5a2348", mouth: "closed", eyes: "side", lip: TOMATO, tilt: 0, extras: ["drops"], extraColor: WHITE },
+  "rares-costache": { paper: "lilac", skin: PEACH, hair: "mullet", hairColor: BLOND, top: "tee", topColor: PLUM, topAccent: SUN, mouth: "smirk", eyes: "side", tilt: 5, extras: ["beanie", "board"], extraColor: TOMATO },
+  "lucas-florea": { paper: "blush", skin: BROWN, hair: "afro", hairColor: BLACK, top: "roll", topColor: PINE, topAccent: "#2d7765", mouth: "closed", eyes: "happy", tilt: -4, extras: ["headphones"], extraColor: WHITE },
+  "daria-popescu": { paper: "marigold", skin: PEACH, hair: "braids", hairColor: CHESTNUT, top: "dungarees", topColor: COBALT, topAccent: WHITE, mouth: "grin", eyes: "side", face: "round", tilt: -5, extras: ["glasses", "blushed"], extraColor: PLUM },
+  "maria-ene": { paper: "coral", skin: TAN, hair: "long", hairColor: BLACK, top: "blazer", topColor: PINK, topAccent: WHITE, mouth: "closed", eyes: "low", lip: "#a81f3c", tilt: 4, extras: ["drops"], extraColor: SUN },
+  "ana-gheorghe": { paper: "sky", skin: FAIR, hair: "bob", hairColor: COPPER, top: "tee", topColor: PLUM, topAccent: WHITE, mouth: "smile", eyes: "open", tilt: -4, extras: ["freckles", "camera"], extraColor: "#4a4356" },
+  "mihai-lungu": { paper: "lilac", skin: PEACH, hair: "quiff", hairColor: DARK, top: "collar", topColor: TOMATO, topAccent: WHITE, mouth: "open", eyes: "side", face: "round", tilt: 8, extras: ["moustache"] },
+  "irina-matei": { paper: "marigold", skin: TAN, hair: "wavy", hairColor: DARK, top: "collar", topColor: PINE, topAccent: WHITE, mouth: "smile", eyes: "happy", tilt: -5, extras: ["flower"], extraColor: WHITE },
+  "andrei-toma": { paper: "sky", skin: TAN, hair: "crop", hairColor: BLACK, top: "tank", topColor: TOMATO, topAccent: WHITE, mouth: "grin", eyes: "open", face: "square", tilt: 0, extras: ["stubble", "towel"], extraColor: WHITE },
+  "sara-pavel": { paper: "blush", skin: OLIVE, hair: "pony", hairColor: BLACK, top: "roll", topColor: TOMATO, topAccent: "#b92c1d", mouth: "closed", eyes: "low", lip: "#a81f3c", tilt: 4, extras: ["hoops", "blushed"], extraColor: SUN },
+  "elena-croitoru": { paper: "marigold", skin: FAIR, hair: "bun", hairColor: CHESTNUT, top: "dungarees", topColor: TOMATO, topAccent: WHITE, mouth: "smile", eyes: "open", face: "round", tilt: -4, extras: ["blushed", "drops"], extraColor: COBALT },
+  "cosmin-barbu": { paper: "lilac", skin: FAIR, hair: "bald", hairColor: CHESTNUT, top: "collar", topColor: "#86a9d8", topAccent: WHITE, mouth: "closed", eyes: "open", tilt: 2, extras: ["beard", "glasses"], extraColor: PLUM },
+  "paul-nistor": { paper: "coral", skin: PEACH, hair: "quiff", hairColor: BLACK, top: "blazer", topColor: "#6d3a24", topAccent: WHITE, mouth: "smirk", eyes: "open", face: "square", tilt: -3, extras: ["shades"], extraColor: PLUM },
+  "robert-ilie": { paper: "sky", skin: FAIR, hair: "shag", hairColor: "#5a3aa8", top: "hoodie", topColor: PLUM, topAccent: "#5a2348", mouth: "open", eyes: "open", face: "round", tilt: -5, extras: ["headset"], extraColor: TOMATO },
+};

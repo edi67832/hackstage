@@ -1,0 +1,143 @@
+"use client";
+
+// One creator up close. A native <dialog>, so focus and Escape work for free:
+// side panel on desktop, bottom sheet on phones.
+import Link from "next/link";
+import { useEffect, useRef } from "react";
+import { euro, formatFollowers, list } from "@/lib/format";
+import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
+import type { Match } from "@/lib/types";
+import { PLATFORM_LABEL } from "@/lib/vocab";
+import { Figure, paperOf } from "./Portrait";
+import { CloseIcon, button } from "./ui";
+
+const PARTS = [
+  ["audience", "Audience"],
+  ["content", "Content"],
+  ["engagement", "Reactions"],
+  ["budget", "Budget"],
+  ["brand", "Style"],
+] as const;
+
+export function CreatorSheet({
+  match,
+  picked,
+  blocked,
+  onPick,
+  onClose,
+}: {
+  match: Match;
+  picked: boolean;
+  blocked: boolean;
+  onPick: () => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const c = match.creator;
+
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      aria-labelledby="sheet-name"
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && ref.current.close()}
+    >
+      <div className="flex min-h-full flex-col">
+        <div
+          className="relative h-56 shrink-0 overflow-hidden md:h-72"
+          style={{ background: match.fit < CUT_LINE ? "#d9d3d9" : paperOf(c.id) }}
+        >
+          <Figure id={c.id} className={`absolute inset-x-0 bottom-0 h-[96%] w-full ${match.fit < CUT_LINE ? "grayscale" : ""}`} />
+          <button
+            onClick={() => ref.current?.close()}
+            aria-label="Close"
+            className="absolute top-3 right-3 flex size-11 items-center justify-center rounded-full bg-wall"
+          >
+            <CloseIcon />
+          </button>
+        </div>
+
+        <div className="flex-1 px-5 pt-6 pb-6 md:px-8">
+          <div className="flex items-start justify-between gap-4">
+            <div>
+              <h2 id="sheet-name" className="display text-5xl">
+                {c.name}
+              </h2>
+              <p className="mt-3 text-soft">
+                {c.niche}, {c.city}
+              </p>
+              <p className="text-soft">{c.handle}</p>
+            </div>
+            <p className="text-right">
+              <span className="display block text-6xl">{match.fit}</span>
+              <span className="mt-1.5 block text-sm whitespace-nowrap text-soft">fit out of 100</span>
+            </p>
+          </div>
+
+          <p className="mt-5 leading-relaxed">{c.bio}</p>
+
+          <h3 className="mt-7 text-lg font-bold">{match.headline}</h3>
+          <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-snug marker:text-soft">
+            {match.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+
+          <h3 className="mt-7 text-lg font-bold">How the score adds up</h3>
+          <dl className="mt-3 space-y-2.5">
+            {PARTS.map(([key, label]) => {
+              const points = Math.round(match.parts[key] * WEIGHTS[key] * 100);
+              const max = Math.round(WEIGHTS[key] * 100);
+              return (
+                <div key={key} className="grid grid-cols-[5.5rem_1fr_4.2rem] items-center gap-3 text-sm">
+                  <dt>{label}</dt>
+                  <dd className="h-2.5 overflow-hidden rounded-full bg-floor" aria-hidden="true">
+                    <div className="fill h-full rounded-full bg-ink" style={{ width: `${match.parts[key] * 100}%` }} />
+                  </dd>
+                  <dd className="text-right text-soft tabular-nums">
+                    {points} of {max}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+
+          <dl className="mt-7 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-line pt-5">
+            <Fact label="Followers">{formatFollowers(c.followers)}</Fact>
+            <Fact label="React to a post">{c.engagement}%</Fact>
+            <Fact label="Fans aged">
+              {c.audienceAge[0]} to {c.audienceAge[1]}
+            </Fact>
+            <Fact label="Usual fee">{euro(c.fee)}</Fact>
+            <Fact label="Posts on">{list(c.platforms.map((p) => PLATFORM_LABEL[p]))}</Fact>
+            <Fact label="Fans are into">{list(c.audienceInterests.slice(0, 3))}</Fact>
+          </dl>
+        </div>
+
+        <div className="sticky bottom-0 flex gap-3 border-t border-line bg-wall px-5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] md:px-8 md:py-4">
+          <button className={`${picked ? button.quiet : button.primary} flex-1 px-3`} onClick={onPick} disabled={blocked && !picked}>
+            {picked ? "Remove" : blocked ? "5 picked already" : `Pick ${c.name.split(" ")[0]}`}
+          </button>
+          <Link href={`/offer/${c.id}`} className={`${picked ? button.ink : button.quiet} flex-1 px-3`}>
+            See their offer
+          </Link>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
+function Fact({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <dt className="text-sm text-soft">{label}</dt>
+      <dd className="font-semibold">{children}</dd>
+    </div>
+  );
+}

@@ -1,26 +1,175 @@
 @import "tailwindcss";
 
+/*
+  CREATORMATCH design tokens. The look is a photo studio on casting day:
+  white walls, people on coloured backdrop paper, and chroma-key green
+  for anything you can act on. Change a colour here and every screen follows.
+  Backdrop paper colours live in src/data/looks.ts, next to the portraits.
+*/
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --wall: #ffffff; /* page */
+  --floor: #f1eff3; /* quiet surfaces */
+  --line: #ddd6dd;
+  --ink: #35102a; /* text */
+  --soft: #74566b; /* supporting text */
+  --key: #2fd070; /* actions and picks, nothing else */
+  --key-deep: #0c7a3b; /* green text on white */
+  --blush: #f7c1cf; /* the studio's main backdrop */
+  --alert: #b3173f;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-wall: var(--wall);
+  --color-floor: var(--floor);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-key: var(--key);
+  --color-key-deep: var(--key-deep);
+  --color-blush: var(--blush);
+  --color-alert: var(--alert);
+  --font-sans: var(--font-text);
+  --font-display: var(--font-casting);
+  /* Large sizes are always display type here, so they sit tight. */
+  --text-4xl--line-height: 0.85;
+  --text-5xl--line-height: 0.85;
+  --text-6xl--line-height: 0.85;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--wall);
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--wall);
+  color: var(--ink);
+  font-family: var(--font-text), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+
+@layer components {
+  /* Display type: tight, heavy, sits low on its line. */
+  .display {
+    font-family: var(--font-casting), system-ui, sans-serif;
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 0.8;
+    text-wrap: balance;
+  }
+
+  /* The roll the backdrop paper hangs from. */
+  .roll {
+    height: 18px;
+    background: color-mix(in srgb, var(--paper) 82%, var(--ink));
+    border-radius: 0 0 3px 3px;
+    position: relative;
+  }
+  .roll::after {
+    content: "";
+    position: absolute;
+    inset: 4px 0 auto;
+    height: 4px;
+    background: color-mix(in srgb, var(--paper) 70%, white);
+  }
+}
+
+/* The one orchestrated moment: the cast steps up onto the set. */
+@keyframes step-up {
+  from {
+    transform: translateY(101%);
+  }
+}
+.step-up {
+  animation: step-up 720ms cubic-bezier(0.2, 0.9, 0.25, 1.04) both;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.fill {
+  transform-origin: left;
+  animation: fill 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Card detail: side panel on desktop, bottom sheet on phones. */
+dialog.sheet {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ink);
+  background: var(--wall);
+  max-width: none;
+  max-height: none;
+  position: fixed;
+  inset: auto 0 0 0;
+  width: 100%;
+  max-height: 92dvh;
+  border-radius: 20px 20px 0 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+dialog.sheet[open] {
+  animation: sheet-up 320ms cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+dialog.sheet::backdrop {
+  background: rgb(53 16 42 / 0.5);
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@media (min-width: 768px) {
+  dialog.sheet {
+    inset: 0 0 0 auto;
+    width: 480px;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+  dialog.sheet[open] {
+    animation-name: sheet-in;
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+body:has(dialog.sheet[open]) {
+  overflow: hidden;
+}
+
+/* Cards glide to their new place when the sort changes. */
+::view-transition-group(*) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.3, 0.8, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
 }
