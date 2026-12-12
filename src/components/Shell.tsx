@@ -3,7 +3,7 @@
 // Page frame for the whole app (every screen needs an account):
 // - Artist / Creator: Artists, Dashboard, Offers, Studio.
 // - Business: Artists, Dashboard, Campaigns.
-// - Developer (regele / stn only): compact mode switcher to preview Developer, Artist, Business, or Client.
+// - Developer only: compact mode switcher to preview Developer, Artist, Business, or Client.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { t } from "@/lib/i18n";

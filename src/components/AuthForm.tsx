@@ -6,9 +6,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PAPERS } from "@/data/looks";
-import { HOME, useSession } from "@/lib/session";
+import { HOME, getJson, useSession } from "@/lib/session";
 import { DEV_PROFILE, post, useStore } from "@/lib/store";
-import type { Role, SessionUser, VerificationRequest } from "@/lib/types";
+import type { Role, SessionUser, VerificationRequest, VerifiedArtistProfile } from "@/lib/types";
 import type { Interest, Vibe } from "@/lib/vocab";
 import { GroupShot } from "./GroupShot";
 import { button, textLink, wrap } from "./ui";
@@ -162,9 +162,9 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const { user } = await post<{ user: SessionUser }>(`/api/auth/${mode}`, { username, password, role });
       store.clearAccount({ keepTickets: true });
       if (user.isDeveloper) {
-        store.completeVerification(DEV_PROFILE);
+        await fillMissingProfile(DEV_PROFILE);
       } else if (user.role === "creator") {
-        store.completeVerification({
+        await fillMissingProfile({
           id: user.creatorId ?? user.id,
           name: user.username,
           handle: `@${user.username}`,
@@ -192,6 +192,16 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Try again.");
       setBusy(false);
+    }
+  }
+
+  /** Gives accounts without a creator profile a starter one. A saved profile is never replaced. */
+  async function fillMissingProfile(starter: VerifiedArtistProfile) {
+    try {
+      const { profile } = await getJson<{ profile: VerifiedArtistProfile | null }>("/api/verify");
+      if (!profile) await store.completeVerification(starter);
+    } catch {
+      // The login itself worked, and the profile can still be filled in on /verify.
     }
   }
 

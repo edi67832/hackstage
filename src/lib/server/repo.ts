@@ -1,7 +1,5 @@
 // The app's data access layer backed by Supabase (PostgreSQL).
 // Server-only: route handlers call these functions, never Supabase directly.
-import { promises as fs } from "node:fs";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { CREATORS } from "@/data/creators";
 import type {
@@ -1268,16 +1266,84 @@ export async function castOpenerVote(input: {
 
 // ---------- Creator Verification Requests (AI Pre-Check + Developer Manual Approval) ----------
 
-const VR_FILE = path.join(process.cwd(), "data", "verification-requests.json");
-let vrMemory: VerificationRequestRecord[] | null = null;
+type VerificationRequestRow = {
+  id: string;
+  username: string;
+  email: string;
+  password_hash: string;
+  artist_name: string;
+  handle: string;
+  specialization: string;
+  setup: string;
+  city: string;
+  spotify_url: string;
+  spotify_listeners: number;
+  fee: number;
+  local_buzz: string;
+  demo_title: string;
+  bio: string;
+  vibe: Vibe[];
+  interests: Interest[];
+  bot_report: VerificationRequest["botReport"];
+  status: VerificationRequestStatus;
+  created_at: string;
+  reviewed_at: string | null;
+};
 
-function stripVerification(r: VerificationRequestRecord): VerificationRequest {
-  const out: Partial<VerificationRequestRecord> = { ...r };
-  delete out.passwordHash;
-  return out as VerificationRequest;
+/** Leaves the password hash behind: this is what the API sends to the browser. */
+function toVerificationRequest(row: VerificationRequestRow): VerificationRequest {
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    artistName: row.artist_name,
+    handle: row.handle,
+    specialization: row.specialization,
+    setup: row.setup,
+    city: row.city,
+    spotifyUrl: row.spotify_url,
+    spotifyListeners: row.spotify_listeners,
+    fee: row.fee,
+    localBuzz: row.local_buzz,
+    demoTitle: row.demo_title,
+    bio: row.bio,
+    vibe: row.vibe,
+    interests: row.interests,
+    botReport: row.bot_report,
+    status: row.status,
+    createdAt: row.created_at,
+    reviewedAt: row.reviewed_at,
+  };
 }
 
-async function seedVerificationList(): Promise<VerificationRequestRecord[]> {
+function toVerificationRow(r: VerificationRequestRecord): VerificationRequestRow {
+  return {
+    id: r.id,
+    username: r.username,
+    email: r.email,
+    password_hash: r.passwordHash,
+    artist_name: r.artistName,
+    handle: r.handle,
+    specialization: r.specialization,
+    setup: r.setup,
+    city: r.city,
+    spotify_url: r.spotifyUrl,
+    spotify_listeners: r.spotifyListeners,
+    fee: r.fee,
+    local_buzz: r.localBuzz,
+    demo_title: r.demoTitle,
+    bio: r.bio,
+    vibe: r.vibe,
+    interests: r.interests,
+    bot_report: r.botReport,
+    status: r.status,
+    created_at: r.createdAt,
+    reviewed_at: r.reviewedAt,
+  };
+}
+
+/** One example request, so the review queue is never empty in a demo. */
+async function exampleVerificationRequest(): Promise<VerificationRequestRecord> {
   const hash = await hashPassword(SEED_CREATOR_PASSWORD);
   const s1: VerificationInput = {
     artistName: "Selly & Global Records",
@@ -1294,63 +1360,47 @@ async function seedVerificationList(): Promise<VerificationRequestRecord[]> {
     vibe: ["energetic", "bold", "authentic"],
     interests: ["music", "pop", "hiphop", "festivals"],
   };
-  return [
-    {
-      id: "vr-seed-selly",
-      username: "selly.global",
-      email: "booking@sellyglobal.demo",
-      ...s1,
-      botReport: runBotVerification(s1),
-      status: "pending",
-      createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
-      reviewedAt: null,
-      passwordHash: hash,
-    },
-  ];
-}
-
-async function loadVerificationRequests(): Promise<VerificationRequestRecord[]> {
-  if (vrMemory) return vrMemory;
-  try {
-    const raw = await fs.readFile(VR_FILE, "utf8");
-    const parsed = JSON.parse(raw.replace(/^\uFEFF/, ""));
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      vrMemory = parsed as VerificationRequestRecord[];
-      return vrMemory;
-    }
-  } catch {
-    // Not created yet or read-only FS: seed below.
-  }
-  vrMemory = await seedVerificationList();
-  await saveVerificationRequests(vrMemory);
-  return vrMemory;
-}
-
-async function saveVerificationRequests(list: VerificationRequestRecord[]) {
-  vrMemory = list;
-  try {
-    await fs.mkdir(path.dirname(VR_FILE), { recursive: true });
-    await fs.writeFile(VR_FILE, JSON.stringify(list, null, 2), "utf8");
-  } catch {
-    // Serverless read-only FS: keep in memory.
-  }
+  return {
+    id: "vr-seed-selly",
+    username: "selly.global",
+    email: "booking@sellyglobal.demo",
+    ...s1,
+    botReport: runBotVerification(s1),
+    status: "pending",
+    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    reviewedAt: null,
+    passwordHash: hash,
+  };
 }
 
 export async function listVerificationRequests(): Promise<VerificationRequest[]> {
-  const list = await loadVerificationRequests();
-  return list.map(stripVerification);
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const load = async () =>
+    (assertOk(
+      await sb.from("verification_requests").select("*").order("created_at", { ascending: false }),
+      "listVerificationRequests",
+    ) ?? []) as VerificationRequestRow[];
+
+  let rows = await load();
+  if (rows.length === 0) {
+    assertOk(
+      await sb
+        .from("verification_requests")
+        .upsert(toVerificationRow(await exampleVerificationRequest()), { onConflict: "id", ignoreDuplicates: true }),
+      "listVerificationRequests_example",
+    );
+    rows = await load();
+  }
+  return rows.map(toVerificationRequest);
 }
 
 export async function createVerificationRequest(
   data: VerificationInput & { username: string; email: string; passwordHash: string },
 ): Promise<{ request?: VerificationRequest; error?: string }> {
-  const list = await loadVerificationRequests();
   const existingUser = await findUserByUsername(data.username);
   if (existingUser) {
     return { error: "That username is already taken. Try another." };
-  }
-  if (list.some((r) => r.username === data.username && r.status === "pending")) {
-    return { error: "A verification request for this username is already under review." };
   }
   const req: VerificationRequestRecord = {
     id: `vr-${randomUUID().slice(0, 8)}`,
@@ -1375,48 +1425,65 @@ export async function createVerificationRequest(
     reviewedAt: null,
     passwordHash: data.passwordHash,
   };
-  await saveVerificationRequests([req, ...list]);
-  return { request: stripVerification(req) };
+  const { error } = await getSupabaseAdmin().from("verification_requests").insert(toVerificationRow(req));
+  // The database allows only one pending request per username.
+  if (error?.code === "23505") {
+    return { error: "A verification request for this username is already under review." };
+  }
+  if (error) throw new Error(`[supabase:createVerificationRequest] ${error.message}`);
+  const { passwordHash: _hash, ...request } = req;
+  void _hash;
+  return { request };
 }
 
 export async function reviewVerificationRequest(
   id: string,
   action: "approve" | "reject",
 ): Promise<{ request?: VerificationRequest; error?: string }> {
-  const list = await loadVerificationRequests();
-  const req = list.find((r) => r.id === id);
+  await ensureSeeded();
+  const sb = getSupabaseAdmin();
+  const req = assertOk(
+    await sb.from("verification_requests").select("*").eq("id", id).maybeSingle(),
+    "reviewVerificationRequest",
+  ) as VerificationRequestRow | null;
   if (!req) return { error: "Verification request not found." };
-  const nextStatus: VerificationRequestStatus = action === "approve" ? "approved" : "rejected";
-  req.status = nextStatus;
-  req.reviewedAt = new Date().toISOString();
+  if (req.status !== "pending") return { error: `This request was already ${req.status}.` };
 
   // Only create the real Creator account in Supabase when the Developer grants manual Green Light!
   if (action === "approve") {
-    let user = await findUserByUsername(req.username);
-    if (!user) {
-      user = await createUser(req.username, req.passwordHash, "creator");
+    const user =
+      (await createUser(req.username, req.password_hash, "creator")) ?? (await findUserByUsername(req.username));
+    // Same hash means an earlier approval stopped halfway. Otherwise the username belongs to someone else.
+    if (!user || user.passwordHash !== req.password_hash) {
+      return { error: "Someone else has taken this username since. Reject the request and ask them to pick another." };
     }
-    if (user) {
-      await upsertVerifiedArtist(user.id, {
-        id: user.creatorId ?? user.id,
-        name: req.artistName,
-        handle: req.handle,
-        specialization: req.specialization,
-        setup: req.setup,
-        city: req.city,
-        spotifyUrl: req.spotifyUrl,
-        spotifyListeners: req.spotifyListeners,
-        localBuzz: req.localBuzz,
-        demoTitle: req.demoTitle,
-        vibe: req.vibe,
-        interests: req.interests,
-        fee: req.fee,
-        bio: req.bio,
-        verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-      });
-    }
+    await upsertVerifiedArtist(user.id, {
+      id: user.creatorId ?? user.id,
+      name: req.artist_name,
+      handle: req.handle,
+      specialization: req.specialization,
+      setup: req.setup,
+      city: req.city,
+      spotifyUrl: req.spotify_url,
+      spotifyListeners: req.spotify_listeners,
+      localBuzz: req.local_buzz,
+      demoTitle: req.demo_title,
+      vibe: req.vibe,
+      interests: req.interests,
+      fee: req.fee,
+      bio: req.bio,
+      verifiedAt: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+    });
   }
 
-  await saveVerificationRequests(list);
-  return { request: stripVerification(req) };
+  const row = assertOk(
+    await sb
+      .from("verification_requests")
+      .update({ status: action === "approve" ? "approved" : "rejected", reviewed_at: new Date().toISOString() })
+      .eq("id", id)
+      .select("*")
+      .single(),
+    "reviewVerificationRequest_save",
+  );
+  return { request: toVerificationRequest(row as VerificationRequestRow) };
 }

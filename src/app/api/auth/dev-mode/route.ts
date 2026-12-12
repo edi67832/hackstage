@@ -1,5 +1,5 @@
 // POST { mode: "developer" | "creator" | "business" | "client" }
-// Only available to the developer account (regele / stn) for switching views.
+// Only available to the developer account for switching views.
 import { getUser, setDevMode } from "@/lib/server/auth";
 import type { DevView } from "@/lib/types";
 

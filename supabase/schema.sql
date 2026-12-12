@@ -162,6 +162,33 @@ create table if not exists public.opener_votes (
 );
 create index if not exists opener_votes_event_nominee_idx on public.opener_votes(event_id, nominee_id);
 
+create table if not exists public.verification_requests (
+  id text primary key,
+  username text not null,
+  email text not null,
+  password_hash text not null,
+  artist_name text not null,
+  handle text not null,
+  specialization text not null,
+  setup text not null,
+  city text not null,
+  spotify_url text not null,
+  spotify_listeners integer not null default 0,
+  fee integer not null default 400,
+  local_buzz text not null,
+  demo_title text not null,
+  bio text not null default '',
+  vibe jsonb not null default '[]'::jsonb,
+  interests jsonb not null default '[]'::jsonb,
+  bot_report jsonb not null,
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  reviewed_at timestamptz
+);
+-- One pending request per username.
+create unique index if not exists verification_requests_pending_username_idx
+  on public.verification_requests(username) where status = 'pending';
+
 -- Enable Row Level Security on all tables.
 alter table public.app_meta enable row level security;
 alter table public.users enable row level security;
@@ -175,3 +202,4 @@ alter table public.verified_artists enable row level security;
 alter table public.scout_applications enable row level security;
 alter table public.slot_sponsorships enable row level security;
 alter table public.opener_votes enable row level security;
+alter table public.verification_requests enable row level security;

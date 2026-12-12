@@ -16,7 +16,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const result = await repo.reviewVerificationRequest(id, action);
   if (result.error) {
-    return Response.json({ error: result.error }, { status: 404 });
+    return Response.json({ error: result.error }, { status: 409 });
   }
   return Response.json({ request: result.request });
 }

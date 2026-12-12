@@ -107,7 +107,7 @@ export type SessionUser = {
   creatorId?: string;
   /** Creator accounts only: false until the profile form is filled in. */
   listed?: boolean;
-  /** Developer account only (regele / stn): enables mode switching. */
+  /** Developer account only: enables mode switching. */
   isDeveloper?: boolean;
   devView?: DevView;
 };

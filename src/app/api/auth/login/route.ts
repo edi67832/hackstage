@@ -1,11 +1,12 @@
 // POST { username, password } → { user }  Signs in.
-// Secret developer shortcut: username "regele" + password "stn" signs into the developer account.
-import { DEV_USERNAME, getUser, setDevMode, startSession } from "@/lib/server/auth";
+// Developer login: username "regele" with the password in DEV_PASSWORD. Without that variable it is off,
+// except on a local dev server, where the password is "stn".
+import { DEV_ACCOUNT, DEV_USERNAME, getUser, setDevMode, startSession } from "@/lib/server/auth";
 import { hashPassword, verifyPassword } from "@/lib/server/password";
 import { rateLimit } from "@/lib/server/rate-limit";
 import * as repo from "@/lib/server/repo";
 
-const DEV_PASSWORD = "stn";
+const DEV_PASSWORD = process.env.DEV_PASSWORD || (process.env.NODE_ENV === "development" ? "stn" : null);
 
 export async function POST(request: Request) {
   const limited = rateLimit(request, "login", 15, 15 * 60 * 1000);
@@ -14,10 +15,10 @@ export async function POST(request: Request) {
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
 
-  if (username === DEV_USERNAME && password === DEV_PASSWORD) {
-    let devUser = await repo.findUserByUsername(DEV_USERNAME);
+  if (DEV_PASSWORD && username === DEV_USERNAME && password === DEV_PASSWORD) {
+    let devUser = await repo.findUserByUsername(DEV_ACCOUNT);
     if (!devUser) {
-      devUser = await repo.createUser(DEV_USERNAME, await hashPassword(DEV_PASSWORD), "creator");
+      devUser = await repo.createUser(DEV_ACCOUNT, await hashPassword(DEV_PASSWORD), "creator");
     }
     if (!devUser) {
       return Response.json({ error: "Could not start developer session." }, { status: 500 });

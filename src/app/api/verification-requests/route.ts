@@ -2,6 +2,7 @@
 // POST → Public artist signup submission: runs AI pre-check and queues for manual Developer approval.
 import { getUser } from "@/lib/server/auth";
 import { hashPassword } from "@/lib/server/password";
+import { rateLimit } from "@/lib/server/rate-limit";
 import * as repo from "@/lib/server/repo";
 import type { Interest, Vibe } from "@/lib/vocab";
 
@@ -15,6 +16,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const limited = rateLimit(request, "verification_requests", 10, 15 * 60 * 1000);
+  if (limited) return limited;
   const body = await request.json().catch(() => null);
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";
   const password = typeof body?.password === "string" ? body.password : "";
@@ -25,8 +28,8 @@ export async function POST(request: Request) {
   const setup = typeof body?.setup === "string" ? body.setup.trim() : "Solo";
   const city = typeof body?.city === "string" ? body.city.trim() : "";
   const spotifyUrl = typeof body?.spotifyUrl === "string" ? body.spotifyUrl.trim() : "";
-  const spotifyListeners = Math.max(0, Number(body?.spotifyListeners) || 0);
-  const fee = Math.max(50, Number(body?.fee) || 400);
+  const spotifyListeners = Math.min(2e9, Math.max(0, Math.round(Number(body?.spotifyListeners) || 0)));
+  const fee = Math.min(1e6, Math.max(50, Math.round(Number(body?.fee) || 400)));
   const localBuzz = typeof body?.localBuzz === "string" ? body.localBuzz.trim() : "";
   const demoTitle = typeof body?.demoTitle === "string" ? body.demoTitle.trim() : "";
   const bio = typeof body?.bio === "string" ? body.bio.trim() : "";

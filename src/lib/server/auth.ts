@@ -7,7 +7,10 @@ import * as repo from "./repo";
 
 export const SESSION_COOKIE = "cm_session";
 export const DEV_MODE_COOKIE = "cm_dev_mode";
+/** What the developer types on the login page. */
 export const DEV_USERNAME = "regele";
+/** The stored account. Sign-up doesn't allow ":" in usernames, so nobody else can register this one. */
+export const DEV_ACCOUNT = "dev:regele";
 const SESSION_DAYS = 30;
 
 const VALID_DEV_VIEWS = new Set<DevView>(["developer", "creator", "business"]);
@@ -55,7 +58,7 @@ export async function getUser(): Promise<SessionUser | null> {
   const user = await repo.findUserById(session.userId);
   if (!user) return null;
 
-  const isDev = user.username === DEV_USERNAME;
+  const isDev = user.username === DEV_ACCOUNT;
   const rawMode = cookieStore.get(DEV_MODE_COOKIE)?.value as DevView | undefined;
   const devView: DevView | undefined = isDev
     ? rawMode && VALID_DEV_VIEWS.has(rawMode)
@@ -68,7 +71,7 @@ export async function getUser(): Promise<SessionUser | null> {
 
   const out: SessionUser = {
     id: user.id,
-    username: user.username,
+    username: isDev ? DEV_USERNAME : user.username,
     role: effectiveRole,
   };
   if (user.creatorId) {
