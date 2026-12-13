@@ -1,8 +1,14 @@
+# https://creatormatch-pi.vercel.app/
+
 # CREATORMATCH
 
 **Stop choosing creators by followers. Start choosing them by fit.**
 
 CREATORMATCH helps brands find the right content creators without hours of searching through social media. A brand describes its launch in plain words, and the app matches it with creators by audience, content, style and budget, then turns the picks into a campaign. Creators get offers that suit them, and a real say in the answer.
+
+## Promo Video
+
+https://github.com/user-attachments/assets/b56530fa-de36-46c4-9818-fd9f08d2aaa1
 
 ## How it works
 

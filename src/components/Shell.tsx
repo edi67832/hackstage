@@ -71,10 +71,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
 
   const tabs: Tab[] = isDevFull
     ? [{ id: "verify", label: tr("Review Queue"), href: "/dev", ready: true, active: current === "dev" }]
-    : [
-        { id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" },
-        { id: "events", label: copy.events, href: "/events", ready: true, active: current === "events" },
-      ];
+    : [{ id: "artists", label: copy.artists, href: "/creators", ready: true, active: current === "artists" }];
   let subTabs: SubTab[] = [];
 
   const requestCount = Object.keys(scoutApplications).length;

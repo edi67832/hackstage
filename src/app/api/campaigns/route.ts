@@ -11,6 +11,9 @@ export const maxDuration = 60;
 export async function GET() {
   const { user, error } = await requireUser("business");
   if (error) return error;
+  if (user.isDeveloper) {
+    await repo.ensureDevAccountSeeded(user.id, user.creatorId);
+  }
   return Response.json({ campaigns: await repo.listCampaignsForBusiness(user.id) });
 }
 
