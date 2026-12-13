@@ -215,7 +215,7 @@ export function AiFitCard({
     if (!data) return null;
     const headline = splitWords(data.summary.headline);
     const summary = splitWords(data.summary.summary);
-    const highlights = showHighlights ? data.summary.highlights.map(splitWords) : [];
+    const highlights = showHighlights ? data.summary.highlights.map((h) => splitWords(say(h))) : [];
     const watchOut = data.summary.watchOut ? splitWords(data.summary.watchOut) : [];
     const total =
       headline.length +
@@ -223,7 +223,7 @@ export function AiFitCard({
       highlights.reduce((acc, item) => acc + item.length, 0) +
       watchOut.length;
     return { headline, summary, highlights, watchOut, total };
-  }, [data, showHighlights]);
+  }, [data, showHighlights, say]);
 
   const alreadyRevealed = Boolean(segments && revealedCache.has(cacheKey));
   const [streamState, setStreamState] = useState<{ key: string; count: number }>({
