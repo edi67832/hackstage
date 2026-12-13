@@ -3,7 +3,7 @@
 // Verified Creators directory: shows all verified creators with their
 // specialization (guitar, solo, 4-piece crew, etc.), star ratings, and reviews.
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { ArtistProfileSheet } from "@/components/ArtistProfileSheet";
 import { Figure } from "@/components/Portrait";
 import { Shell } from "@/components/Shell";
@@ -15,6 +15,7 @@ import { usePhrases } from "@/lib/phrases";
 import { useStore } from "@/lib/store";
 import type { Creator } from "@/lib/types";
 import { useLooks } from "@/lib/looks";
+import { useTilt } from "@/lib/use-tilt";
 
 export default function CreatorsPage() {
   const { paperOf } = useLooks();
@@ -77,11 +78,11 @@ export default function CreatorsPage() {
           {list.map((c) => {
             const meta = getArtistMeta(c);
             return (
-              <button
+              <TiltButton
                 key={c.id}
                 type="button"
                 onClick={() => setSelected(c)}
-                className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-line bg-wall text-left"
+                className="tilt group flex flex-col overflow-hidden rounded-2xl border border-line bg-wall text-left"
               >
                 <div className="relative h-52 w-full overflow-hidden" style={{ background: paperOf(c.id) }}>
                   <Figure id={c.id} className="absolute inset-x-0 bottom-0 h-[95%] w-full transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-[1.05]" />
@@ -109,7 +110,7 @@ export default function CreatorsPage() {
                     <span className="text-ink underline decoration-ink/30 underline-offset-2">{tr("Reviews →")}</span>
                   </div>
                 </div>
-              </button>
+              </TiltButton>
             );
           })}
         </div>
@@ -118,4 +119,10 @@ export default function CreatorsPage() {
       {selected && <ArtistProfileSheet creator={selected} onClose={() => setSelected(null)} />}
     </Shell>
   );
+}
+
+/** A card button that leans toward the mouse on hover. */
+function TiltButton(props: ComponentProps<"button">) {
+  const { ref, handlers } = useTilt<HTMLButtonElement>();
+  return <button ref={ref} {...handlers} {...props} />;
 }
