@@ -7,7 +7,7 @@ import * as repo from "@/lib/server/repo";
 export const maxDuration = 30;
 
 export async function POST(request: Request) {
-  const limited = rateLimit(request, "brief", 20, 5 * 60 * 1000);
+  const limited = rateLimit(request, "brief", 120, 5 * 60 * 1000);
   if (limited) return limited;
   const { user, error } = await requireUser("business");
   if (error) return error;

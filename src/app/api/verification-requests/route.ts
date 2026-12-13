@@ -16,7 +16,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const limited = rateLimit(request, "verification_requests", 10, 15 * 60 * 1000);
+  const limited = rateLimit(request, "verification_requests", 60, 15 * 60 * 1000);
   if (limited) return limited;
   const body = await request.json().catch(() => null);
   const username = typeof body?.username === "string" ? body.username.trim().toLowerCase() : "";

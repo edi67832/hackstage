@@ -8,8 +8,10 @@ import { getArtistMeta } from "@/data/artists-meta";
 import { CREATORS } from "@/data/creators";
 import { euro, formatFollowers } from "@/lib/format";
 import { usePhrases } from "@/lib/phrases";
-import { matchCreators } from "@/lib/scoring";
+import { CUT_LINE, matchCreators } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
+import type { Match } from "@/lib/types";
+import { FitSummarySheet } from "./FitSummarySheet";
 import { Thumb, VerifiedBadge, button, wrap } from "./ui";
 
 export function PublicAnnouncementBoard() {
@@ -18,6 +20,7 @@ export function PublicAnnouncementBoard() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messagingKey, setMessagingKey] = useState<string | null>(null);
   const [draftMsg, setDraftMsg] = useState("");
+  const [fitTarget, setFitTarget] = useState<Match | null>(null);
 
   const list = store.publicAnnouncements;
   if (list.length === 0) return null;
@@ -165,12 +168,22 @@ export function PublicAnnouncementBoard() {
                     {say(m.headline)}
                   </p>
 
-                  <div className="mt-auto pt-4">
+                  <div className="mt-auto space-y-2 pt-4">
                     {existingInvite ? (
-                      <div className="rounded-lg bg-key/30 p-2.5 text-xs">
-                        <p className="font-bold">{tr("Private message sent ({date})", { date: day(existingInvite.sentAt) })}</p>
-                        <p className="mt-0.5 line-clamp-2 text-ink/80">&ldquo;{existingInvite.message}&rdquo;</p>
-                      </div>
+                      <>
+                        <div className="rounded-lg bg-key/30 p-2.5 text-xs">
+                          <p className="font-bold">{tr("Private message sent ({date})", { date: day(existingInvite.sentAt) })}</p>
+                          <p className="mt-0.5 line-clamp-2 text-ink/80">&ldquo;{existingInvite.message}&rdquo;</p>
+                        </div>
+                        <button
+                          type="button"
+                          data-no-bounce="true"
+                          onClick={() => setFitTarget(m)}
+                          className={`${button.quiet} min-h-9 w-full bg-wall px-3 text-xs`}
+                        >
+                          {m.fit >= CUT_LINE ? tr("Why it fits →") : tr("Why it doesn't fit →")}
+                        </button>
+                      </>
                     ) : isEditing ? (
                       <form
                         className="space-y-2"
@@ -202,22 +215,32 @@ export function PublicAnnouncementBoard() {
                         </div>
                       </form>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setMessagingKey(key);
-                          setDraftMsg(
-                            tr("Hey {name}, we just published a public campaign for {product} ({brand}) — would you help us promote it?", {
-                              name: c.name.split(" ")[0],
-                              product: say(active.brief.product),
-                              brand: active.brief.brand,
-                            }),
-                          );
-                        }}
-                        className={`${button.quiet} min-h-9 w-full bg-wall px-3 text-xs`}
-                      >
-                        {tr("Message privately")}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          data-no-bounce="true"
+                          onClick={() => setFitTarget(m)}
+                          className="inline-flex min-h-9 flex-1 items-center justify-center rounded-full border border-ink/20 bg-wall px-3 text-xs font-semibold whitespace-nowrap text-ink transition-colors hover:border-ink hover:bg-floor"
+                        >
+                          {m.fit >= CUT_LINE ? tr("Why it fits →") : tr("Why it doesn't fit →")}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMessagingKey(key);
+                            setDraftMsg(
+                              tr("Hey {name}, we just published a public campaign for {product} ({brand}) — would you help us promote it?", {
+                                name: c.name.split(" ")[0],
+                                product: say(active.brief.product),
+                                brand: active.brief.brand,
+                              }),
+                            );
+                          }}
+                          className={`${button.quiet} min-h-9 flex-1 bg-wall px-3 text-xs whitespace-nowrap`}
+                        >
+                          {tr("Message privately")}
+                        </button>
+                      </div>
                     )}
                   </div>
                 </article>
@@ -226,6 +249,15 @@ export function PublicAnnouncementBoard() {
           </div>
         </div>
       </div>
+      {fitTarget && (
+        <FitSummarySheet
+          key={`${active.id}:${fitTarget.creator.id}`}
+          brief={active.brief}
+          creator={fitTarget.creator}
+          initialMatch={fitTarget}
+          onClose={() => setFitTarget(null)}
+        />
+      )}
     </section>
   );
 }

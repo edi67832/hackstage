@@ -10,8 +10,9 @@ import { INTEREST_LABEL, t } from "@/lib/i18n";
 import { usePhrases } from "@/lib/phrases";
 import { CUT_LINE, WEIGHTS } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
-import type { Match } from "@/lib/types";
+import type { Brief, Match } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
+import { AiFitCard } from "./FitSummarySheet";
 import { Figure } from "./Portrait";
 import { CloseIcon, StarRating, VerifiedBadge, button } from "./ui";
 import { useLooks } from "@/lib/looks";
@@ -19,12 +20,14 @@ import { useLooks } from "@/lib/looks";
 const PART_KEYS = ["audience", "content", "engagement", "budget", "brand"] as const;
 
 export function CreatorSheet({
+  brief,
   match,
   picked,
   blocked,
   onPick,
   onClose,
 }: {
+  brief?: Brief;
   match: Match;
   picked: boolean;
   blocked: boolean;
@@ -41,6 +44,7 @@ export function CreatorSheet({
   const meta = getArtistMeta(c);
   // Ratings exist for the demo cast only. A creator who just signed up has none yet.
   const rated = Boolean(getCreator(c.id));
+  const fits = match.fit >= CUT_LINE;
 
   useEffect(() => {
     const dialog = ref.current;
@@ -96,6 +100,16 @@ export function CreatorSheet({
           </div>
 
           <p className="mt-5 leading-relaxed">{say(c.bio)}</p>
+
+          {brief && (
+            <AiFitCard
+              brief={brief}
+              creatorId={c.id}
+              initialFits={fits}
+              showHighlights={false}
+              className="mt-6"
+            />
+          )}
 
           <h3 className="mt-7 text-lg font-bold">{say(match.headline)}</h3>
           <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-snug marker:text-soft">
