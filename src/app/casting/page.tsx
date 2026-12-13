@@ -209,6 +209,7 @@ export default function CastingPage() {
       {openMatch && (
         <CreatorSheet
           key={openMatch.creator.id}
+          brief={brief}
           match={openMatch}
           picked={picked.includes(openMatch.creator.id)}
           blocked={full}

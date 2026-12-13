@@ -428,3 +428,58 @@ body:has(dialog.sheet[open]) {
   will-change: transform;
   animation: roll-down 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+
+/* Crisp glacier shimmer for loading skeletons */
+@keyframes ai-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+.ai-skeleton {
+  background-color: #d6e4f2;
+  background-image: linear-gradient(
+    90deg,
+    #d6e4f2 0%,
+    #f6faff 48%,
+    #c9dcef 62%,
+    #d6e4f2 100%
+  );
+  background-size: 200% 100%;
+  animation: ai-shimmer 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Smooth fade-in for AI streamed text tokens & blocks */
+@keyframes ai-token-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+.ai-token {
+  animation: ai-token-in 240ms ease-out both;
+}
+@keyframes ai-cursor-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+.ai-cursor {
+  display: inline-block;
+  width: 0.42rem;
+  height: 0.95em;
+  margin-left: 0.18rem;
+  vertical-align: -0.14em;
+  border-radius: 9999px;
+  background: var(--ink);
+  animation: ai-cursor-blink 700ms ease-in-out infinite;
+}

@@ -57,7 +57,8 @@ export function MotionProvider() {
       const el = (target as HTMLElement | null)?.closest<HTMLElement>(INTERACTIVE) ?? null;
       if (!el || el.dataset.noBounce === "true") return null;
       const rect = el.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return null;
+      // Skip tiny inline text controls (< 28px tall) so translating down 3.5px on pointerdown never shifts them out from under the cursor before pointerup.
+      if (rect.width === 0 || rect.height < 28) return null;
       return el;
     }
 

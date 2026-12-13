@@ -33,6 +33,14 @@ export const RO = {
   "Spotify/mo": "Spotify/lună",
   "Messages & Requests": "Mesaje și cereri",
   "Get verified": "Verifică-te",
+  "Why it fits": "De ce se potrivește",
+  "Why it doesn't fit": "De ce nu se potrivește",
+  "Why it fits →": "De ce se potrivește →",
+  "Why it doesn't fit →": "De ce nu se potrivește →",
+  "Summarizing fit…": "Se generează rezumatul…",
+  "Keep in mind": "De ținut cont",
+  "Could not generate fit summary.": "Nu am putut genera rezumatul potrivirii.",
+  "Try again": "Încearcă din nou",
   "Something went wrong. Try again.": "Ceva nu a mers. Încearcă din nou.",
 
   // ---------- Log in and sign up ----------

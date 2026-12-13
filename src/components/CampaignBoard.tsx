@@ -3,13 +3,15 @@
 // A campaign on one set: the cast together, who posts what and when, and where the money goes.
 // Used for the draft (before offers go out) and for a sent campaign, where each creator's answer shows.
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { euro } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { usePhrases } from "@/lib/phrases";
+import { CUT_LINE, matchCreators } from "@/lib/scoring";
 import { useStore } from "@/lib/store";
 import type { Brief, Campaign, Creator, OfferStatus, Post } from "@/lib/types";
 import { PLATFORM_LABEL } from "@/lib/vocab";
+import { FitSummarySheet } from "./FitSummarySheet";
 import { GroupShot } from "./GroupShot";
 import { Thumb, textLink, wrap } from "./ui";
 import { useLooks } from "@/lib/looks";
@@ -40,11 +42,16 @@ export function CampaignBoard({
   changeCast?: boolean;
 }) {
   const { paperOf } = useLooks();
-  const { say, day } = usePhrases();
+  const { tr, say, day } = usePhrases();
   const { lang } = useStore();
   const text = t(lang).campaign;
   const [copied, setCopied] = useState("");
+  const [fitCreator, setFitCreator] = useState<Creator | null>(null);
   const byId = new Map(creators.map((c) => [c.id, c]));
+  const matchById = useMemo(() => {
+    const scored = matchCreators(brief, creators);
+    return new Map([...scored.lineup, ...scored.cut].map((m) => [m.creator.id, m]));
+  }, [brief, creators]);
   const declined = (id: string) => answers?.[id]?.status === "declined";
   // A creator who declined isn't paid, so their share goes back in the budget.
   const paid = creators.filter((c) => !declined(c.id)).map((c) => ({ creator: c, fee: fees[c.id] ?? 0 }));
@@ -118,6 +125,20 @@ export function CampaignBoard({
                   <p className="mt-2 text-sm text-soft">
                     {say(piece.format)}, {euro(fees[c.id] ?? 0)}
                   </p>
+                  {(() => {
+                    const m = matchById.get(c.id);
+                    const fits = !m || m.fit >= CUT_LINE;
+                    return (
+                      <button
+                        type="button"
+                        data-no-bounce="true"
+                        onClick={() => setFitCreator(c)}
+                        className="mt-2.5 inline-flex min-h-9 items-center gap-1 rounded-full border border-ink/20 bg-wall px-3.5 text-xs font-semibold text-ink transition-colors hover:border-ink hover:bg-floor"
+                      >
+                        {fits ? tr("Why it fits →") : tr("Why it doesn't fit →")}
+                      </button>
+                    );
+                  })()}
                 </div>
                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
                   <Status status={answers ? (answer?.post ? "posted" : (answer?.status ?? "pending")) : undefined} />
@@ -162,6 +183,16 @@ export function CampaignBoard({
 
         {actions && <div className="mt-12 flex flex-wrap gap-3">{actions(copy, copied)}</div>}
       </div>
+
+      {fitCreator && (
+        <FitSummarySheet
+          key={fitCreator.id}
+          brief={brief}
+          creator={fitCreator}
+          initialMatch={matchById.get(fitCreator.id)}
+          onClose={() => setFitCreator(null)}
+        />
+      )}
     </>
   );
 }
