@@ -4,7 +4,7 @@ import { Figure } from "./Portrait";
 import { useLooks } from "@/lib/looks";
 
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-center text-sm font-bold tracking-[-0.01em] transition-[background-color,border-color,box-shadow,transform] active:scale-[0.985] disabled:opacity-45 disabled:active:scale-100";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-center text-sm font-bold tracking-[-0.01em] transition-[background-color,border-color,box-shadow,transform] duration-250 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 active:translate-y-[2px] active:scale-[0.95] disabled:opacity-45 disabled:hover:translate-y-0 disabled:active:translate-y-0 disabled:active:scale-100";
 
 export const button = {
   primary: `${base} bg-key text-ink shadow-sm shadow-ink/10 hover:bg-[#d9a93c] hover:shadow-md disabled:hover:bg-key`,
@@ -19,9 +19,9 @@ export const wrap = "mx-auto w-full max-w-[1320px] px-5 md:px-10";
 
 export function Wordmark({ href = "/" }: { href?: string }) {
   return (
-    <Link href={href} className="inline-flex items-center font-display text-[1.4rem] leading-none font-black tracking-[-0.04em] text-ink">
+    <Link href={href} className="group inline-flex items-center font-display text-[1.4rem] leading-none font-black tracking-[-0.04em] text-ink">
       creator
-      <span className="ml-0.5 rounded-md bg-key px-1.5 py-0.5 text-ink">match</span>
+      <span className="ml-0.5 rounded-md bg-key px-1.5 py-0.5 text-ink transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:-rotate-2 group-hover:scale-105">match</span>
     </Link>
   );
 }

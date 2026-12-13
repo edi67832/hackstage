@@ -184,7 +184,7 @@ export function LiveStageQrModal({ onClose }: { onClose: () => void }) {
                                 </div>
                                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line">
                                   <div
-                                    className="h-full rounded-full bg-ink transition-all duration-300"
+                                    className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out"
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { MotionProvider } from "@/components/MotionProvider";
 import { LooksProvider } from "@/lib/looks";
 import { SessionProvider } from "@/lib/session";
 import { StoreProvider } from "@/lib/store";
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full">
       <body className="min-h-full">
+        <MotionProvider />
         <SessionProvider>
           <LooksProvider>
             <StoreProvider>{children}</StoreProvider>

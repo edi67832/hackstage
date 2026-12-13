@@ -3,7 +3,7 @@
 // One measure over the last six months, as columns. One series, so no legend: the title says what it is.
 // The selected month is in ink, the rest in a lighter step of the same hue (validated: 3.4:1 on white).
 // Each column is a button: hover or focus shows its value, a click selects that month.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { monthName } from "@/lib/format";
 import { usePhrases } from "@/lib/phrases";
 
@@ -37,6 +37,31 @@ export function MonthBars({
 }) {
   const { lang, tr } = usePhrases();
   const [hover, setHover] = useState<string | null>(null);
+  const [entered, setEntered] = useState(false);
+  const figureRef = useRef<HTMLElement>(null);
+
+  // Trigger the ground-up bar rise once the first time this chart enters view on the dashboard.
+  // Navigating away and returning remounts the component, so it plays fresh once per visit.
+  useEffect(() => {
+    const el = figureRef.current;
+    if (!el || entered) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setEntered(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setEntered(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [entered]);
+
   const max = Math.max(...data.map((d) => d.value), 0);
   const top = niceMax(max);
   const ticks = [0, top / 2, top];
@@ -46,7 +71,7 @@ export function MonthBars({
   const single = selected.length === 1;
 
   return (
-    <figure className="rounded-xl bg-floor p-4 md:p-5">
+    <figure ref={figureRef} className="rounded-xl bg-floor p-4 md:p-5">
       <figcaption className="font-semibold">{title}</figcaption>
       <div className="relative mt-3">
         <svg viewBox={`0 0 ${W} ${H + 22}`} className="block w-full overflow-visible" role="img" aria-label={tr("{title} by month", { title })}>
@@ -64,10 +89,27 @@ export function MonthBars({
             const x = PAD_LEFT + slot * i + (slot - BAR) / 2;
             return (
               <g key={d.month}>
-                {d.value > 0 && <path d={columnPath(x, y(d.value), BAR, h)} fill={on ? ON : OFF} opacity={hover && hover !== d.month ? 0.75 : 1} />}
+                {d.value > 0 && (
+                  <path
+                    d={columnPath(x, y(d.value), BAR, h)}
+                    fill={on ? ON : OFF}
+                    opacity={hover && hover !== d.month ? 0.75 : 1}
+                    style={{
+                      transformOrigin: `${x + BAR / 2}px ${H}px`,
+                      animationDelay: `${120 + i * 75}ms`,
+                    }}
+                    className={`${entered ? "bar-grow" : "bar-wait"} transition-[opacity,fill] duration-200 ease-out`}
+                  />
+                )}
                 {/* Only the selected month is labelled at its cap; the rest are on hover, the axis and the table. */}
-                {single && on && (
-                  <text x={x + BAR / 2} y={y(d.value) - 5} textAnchor="middle" className="fill-ink text-[10px] font-semibold">
+                {single && on && entered && (
+                  <text
+                    x={x + BAR / 2}
+                    y={y(d.value) - 5}
+                    textAnchor="middle"
+                    style={{ animationDelay: `${260 + i * 75}ms` }}
+                    className="pop-in fill-ink text-[10px] font-semibold"
+                  >
                     {format(d.value)}
                   </text>
                 )}
@@ -84,6 +126,7 @@ export function MonthBars({
             <button
               key={d.month}
               type="button"
+              data-no-bounce="true"
               className="relative flex-1 rounded-md focus-visible:outline-2 focus-visible:outline-offset-0"
               aria-label={`${monthName(d.month, true, lang)}: ${format(d.value)}. ${tr("Show this month.")}`}
               aria-pressed={selected.includes(d.month) && single}
@@ -94,7 +137,7 @@ export function MonthBars({
               onClick={() => onSelect(d.month)}
             >
               {hover === d.month && (
-                <span className="pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full rounded-md bg-ink px-2.5 py-1.5 text-left whitespace-nowrap text-white shadow-lg">
+                <span className="pop-in pointer-events-none absolute -top-2 left-1/2 z-10 -translate-x-1/2 -translate-y-full rounded-md bg-ink px-2.5 py-1.5 text-left whitespace-nowrap text-white shadow-lg">
                   <span className="block text-sm font-bold">{format(d.value)}</span>
                   <span className="block text-xs text-white/75">{monthName(d.month, true, lang)}</span>
                 </span>

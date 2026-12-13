@@ -89,7 +89,7 @@ export function EventsCatalog() {
       </div>
 
       {/* Events grid */}
-      <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="stagger-grid mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {filtered.map((ev) => {
           const headliner = getCreator(ev.headlinerId);
           const headlinerMeta = headliner ? getArtistMeta(headliner) : null;
@@ -104,11 +104,11 @@ export function EventsCatalog() {
           const boughtCount = store.eventTicketCounts[ev.id] ?? 0;
 
           return (
-            <article key={ev.id} className="flex flex-col overflow-hidden rounded-2xl border border-line bg-wall">
+            <article key={ev.id} className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-line bg-wall">
               {/* Poster header */}
               <div className="relative h-52 overflow-hidden" style={{ background: ev.backdrop }}>
                 {headliner && (
-                  <Figure id={headliner.id} className="absolute right-0 bottom-0 h-[96%] w-[68%] object-contain" />
+                  <Figure id={headliner.id} className="absolute right-0 bottom-0 h-[96%] w-[68%] object-contain transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-[1.05]" />
                 )}
                 <div className="relative z-10 flex h-full flex-col justify-between p-4">
                   <div className="flex items-start justify-between gap-2">
@@ -324,7 +324,7 @@ export function EventsCatalog() {
                                 </div>
                                 <div className="mt-1 h-1 overflow-hidden rounded-full bg-floor">
                                   <div
-                                    className="h-full rounded-full bg-ink transition-all duration-300"
+                                    className="h-full rounded-full bg-ink transition-[width] duration-500 ease-out"
                                     style={{ width: `${pct}%` }}
                                   />
                                 </div>

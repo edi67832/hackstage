@@ -40,6 +40,7 @@
 html {
   background: var(--wall);
   color-scheme: light;
+  scroll-behavior: smooth;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -98,21 +99,172 @@ summary {
 /* Entrance animations */
 @keyframes step-up {
   from {
-    transform: translateY(101%);
+    opacity: 0;
+    transform: translate3d(0, 100%, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 .step-up {
-  animation: step-up 680ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  will-change: transform, opacity;
+  animation: step-up 780ms cubic-bezier(0.34, 1.32, 0.64, 1) both;
+}
+
+/* Tactile button press-down (on pointerdown) & spring-bounce-back from the bottom (on release/navigation) */
+.is-pressed {
+  transform: translate3d(0, 3.5px, 0) scale(0.94, 0.91) !important;
+  transition: transform 70ms cubic-bezier(0.2, 0, 0.2, 1) !important;
+}
+.is-card-pressed {
+  transform: translate3d(0, 2.5px, 0) scale(0.982) !important;
+  transition: transform 70ms cubic-bezier(0.2, 0, 0.2, 1) !important;
+}
+
+@keyframes btn-bounce {
+  0% {
+    transform: translate3d(0, 3.5px, 0) scale(0.94, 0.91);
+  }
+  52% {
+    transform: translate3d(0, -2.5px, 0) scale(1.035, 1.045);
+  }
+  78% {
+    transform: translate3d(0, 0.75px, 0) scale(0.992, 0.99);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.is-bouncing {
+  animation: btn-bounce 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes card-bounce {
+  0% {
+    transform: translate3d(0, 2.5px, 0) scale(0.982);
+  }
+  55% {
+    transform: translate3d(0, -2px, 0) scale(1.01);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.is-card-bouncing {
+  animation: card-bounce 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Page & section entrance */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+.page-enter {
+  animation: page-enter 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Staggered springy entrance for grids of cards & tiles */
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.stagger-grid > * {
+  animation: card-rise 520ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
+}
+.stagger-grid > *:nth-child(1) { animation-delay: 20ms; }
+.stagger-grid > *:nth-child(2) { animation-delay: 75ms; }
+.stagger-grid > *:nth-child(3) { animation-delay: 130ms; }
+.stagger-grid > *:nth-child(4) { animation-delay: 185ms; }
+.stagger-grid > *:nth-child(5) { animation-delay: 240ms; }
+.stagger-grid > *:nth-child(6) { animation-delay: 295ms; }
+.stagger-grid > *:nth-child(7) { animation-delay: 350ms; }
+.stagger-grid > *:nth-child(8) { animation-delay: 405ms; }
+.stagger-grid > *:nth-child(n + 9) { animation-delay: 440ms; }
+
+/* Springy hover lift for interactive cards */
+.card-lift {
+  transition:
+    transform 320ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease-out;
+}
+.card-lift:hover {
+  transform: translate3d(0, -4px, 0);
+  box-shadow: 0 14px 32px -12px rgb(11 31 58 / 0.16);
+}
+.card-lift:active {
+  transform: translate3d(0, 1px, 0) scale(0.985);
+}
+
+/* Bouncy pop-in for tooltips, badges & selected indicators */
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.pop-in {
+  animation: pop-in 260ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* Chart bar grow-up from the x-axis ground line */
+@keyframes bar-grow {
+  0% {
+    transform: scaleY(0);
+    opacity: 0.25;
+  }
+  70% {
+    transform: scaleY(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+.bar-wait {
+  transform-box: view-box;
+  transform: scaleY(0);
+  opacity: 0;
+}
+.bar-grow {
+  transform-box: view-box;
+  animation: bar-grow 760ms cubic-bezier(0.22, 1.15, 0.36, 1) both;
 }
 
 @keyframes fill {
   from {
     transform: scaleX(0);
   }
+  to {
+    transform: scaleX(1);
+  }
 }
 .fill {
   transform-origin: left;
-  animation: fill 560ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: transform;
+  animation: fill 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Card detail: side panel on desktop, bottom sheet on phones. */
@@ -132,17 +284,34 @@ dialog.sheet {
   box-shadow: 0 -12px 40px rgb(15 17 21 / 0.14);
   overflow-y: auto;
   overscroll-behavior: contain;
+  will-change: transform, opacity;
 }
 dialog.sheet[open] {
-  animation: sheet-up 300ms cubic-bezier(0.2, 0.9, 0.25, 1);
+  animation: sheet-up 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 dialog.sheet::backdrop {
   background: rgb(15 17 21 / 0.55);
   backdrop-filter: blur(4px);
 }
+dialog.sheet[open]::backdrop {
+  animation: backdrop-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
 @keyframes sheet-up {
   from {
-    transform: translateY(100%);
+    opacity: 0.4;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 @media (min-width: 768px) {
@@ -161,7 +330,12 @@ dialog.sheet::backdrop {
 }
 @keyframes sheet-in {
   from {
-    transform: translateX(100%);
+    opacity: 0.4;
+    transform: translate3d(100%, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
   }
 }
 body:has(dialog.sheet[open]) {
@@ -169,11 +343,14 @@ body:has(dialog.sheet[open]) {
 }
 
 ::view-transition-group(*) {
-  animation-duration: 420ms;
-  animation-timing-function: cubic-bezier(0.3, 0.8, 0.2, 1);
+  animation-duration: 460ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   *,
   *::before,
   *::after,
@@ -186,15 +363,17 @@ body:has(dialog.sheet[open]) {
   }
 }
 
-/* The character editor's backdrop rolls down over the old one. */
+/* The character editor's backdrop rolls down over the old one (GPU-composited). */
 @keyframes roll-down {
   from {
-    clip-path: inset(0 0 100% 0);
+    transform: scaleY(0);
   }
   to {
-    clip-path: inset(0);
+    transform: scaleY(1);
   }
 }
 .roll-down {
-  animation: roll-down 620ms cubic-bezier(0.5, 0, 0.2, 1) both;
+  transform-origin: top;
+  will-change: transform;
+  animation: roll-down 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

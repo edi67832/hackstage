@@ -68,7 +68,7 @@ export default function DashboardPage() {
                   key={m}
                   aria-pressed={period === m}
                   onClick={() => setPeriod(m)}
-                  className="min-h-11 rounded-full border-[1.5px] border-ink/20 px-4 text-sm font-semibold text-soft hover:border-ink hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+                  className="min-h-11 rounded-full border-[1.5px] border-ink/20 px-4 text-sm font-semibold text-soft transition-[background-color,border-color,color,transform] duration-250 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:border-ink hover:text-ink active:translate-y-[2px] active:scale-95 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
                 >
                   {m === ALL ? tr("Last 6 months") : monthName(m, false, lang)}
                 </button>
@@ -128,7 +128,7 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
         </div>
       )}
 
-      <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+      <section aria-label={tr("Totals")} className="stagger-grid mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <Hero label={tr("Money spent")} value={euro(spent)} delta={prev && delta(spent, prev.spent, euro, prev.month, lang)} note={stats.committed > 0 ? tr("Plus {amount} promised right now to creators who haven't posted yet", { amount: euro(stats.committed) }) : tr("Paid when a creator's post goes live")} />
         <Tile
           label={tr("Revenue")}
@@ -149,7 +149,7 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
         <Tile label={tr("Creators you worked with")} value={String(creators.length)} note={tr("Sent at least one offer")} />
       </section>
 
-      <section aria-label={tr("By month")} className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={tr("By month")} className="stagger-grid mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MonthBars title={tr("Money spent")} data={series(stats.months, "spent")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
         <MonthBars title={tr("Revenue")} data={series(stats.months, "revenue")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
         <MonthBars title={tr("Views from paid posts")} data={series(stats.months, "views")} format={(n) => n.toLocaleString("en-GB")} axis={compact} selected={selected} onSelect={onSelect} />
@@ -198,7 +198,7 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
             {mySponsorships.map((sp) => {
               const ev = getEvent(sp.eventId);
               return (
-                <li key={sp.id} className="rounded-xl border border-line bg-wall p-5">
+                <li key={sp.id} className="card-lift rounded-xl border border-line bg-wall p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-wide text-soft">
@@ -275,14 +275,14 @@ function CreatorView({ stats, selected, single, onSelect }: ViewProps<CreatorSta
         </section>
       )}
 
-      <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+      <section aria-label={tr("Totals")} className="stagger-grid mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <Hero label={tr("Money earned")} value={euro(earned)} delta={prev && delta(earned, prev.earned, euro, prev.month, lang)} note={tr("Counted when your post goes live")} />
         <Tile label={tr("Views from paid posts")} value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month, lang)} />
         <Tile label={tr("Offers")} value={String(sum("offers"))} delta={prev && delta(sum("offers"), prev.offers, String, prev.month, lang)} note={stats.pending > 0 ? tr("{n} waiting for your answer", { n: stats.pending }) : undefined} />
         <Tile label={tr("Businesses you partnered with")} value={String(partnered)} note={tr("You posted for them")} />
       </section>
 
-      <section aria-label={tr("By month")} className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label={tr("By month")} className="stagger-grid mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MonthBars title={tr("Money earned")} data={series(stats.months, "earned")} format={euro} axis={euroCompact} selected={selected} onSelect={onSelect} />
         <MonthBars title={tr("Views from paid posts")} data={series(stats.months, "views")} format={(n) => n.toLocaleString("en-GB")} axis={compact} selected={selected} onSelect={onSelect} />
         <MonthBars title={tr("Offers")} data={series(stats.months, "offers")} format={String} axis={(n) => (Number.isInteger(n) ? String(n) : "")} selected={selected} onSelect={onSelect} />

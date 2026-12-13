@@ -73,7 +73,7 @@ export default function CreatorsPage() {
           </div>
         )}
 
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="stagger-grid mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {list.map((c) => {
             const meta = getArtistMeta(c);
             return (
@@ -81,10 +81,10 @@ export default function CreatorsPage() {
                 key={c.id}
                 type="button"
                 onClick={() => setSelected(c)}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-wall text-left transition-transform hover:-translate-y-0.5"
+                className="card-lift group flex flex-col overflow-hidden rounded-2xl border border-line bg-wall text-left"
               >
                 <div className="relative h-52 w-full overflow-hidden" style={{ background: paperOf(c.id) }}>
-                  <Figure id={c.id} className="absolute inset-x-0 bottom-0 h-[95%] w-full transition-transform group-hover:scale-[1.03]" />
+                  <Figure id={c.id} className="absolute inset-x-0 bottom-0 h-[95%] w-full transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-[1.05]" />
                   <div className="absolute top-3 left-3">
                     <VerifiedBadge label={tr("Verified")} />
                   </div>

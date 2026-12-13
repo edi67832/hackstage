@@ -134,7 +134,7 @@ export function Shell({ current, role = "business", children }: { current: Step;
         )}
       </header>
 
-      <main className="flex flex-1 flex-col">{role === "public" || user ? children : null}</main>
+      <main key={current} className="page-enter flex flex-1 flex-col">{role === "public" || user ? children : null}</main>
 
       <nav
         aria-label={copy.mainLabel}

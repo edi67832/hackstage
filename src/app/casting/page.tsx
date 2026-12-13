@@ -114,7 +114,7 @@ export default function CastingPage() {
                   key={id}
                   aria-pressed={sort === id}
                   onClick={() => changeSort(id)}
-                  className="min-h-11 rounded-full px-5 text-sm font-semibold text-soft hover:text-ink aria-pressed:bg-ink aria-pressed:text-white max-md:flex-1"
+                  className="min-h-11 rounded-full px-5 text-sm font-semibold text-soft transition-colors duration-200 ease-out hover:text-ink aria-pressed:bg-ink aria-pressed:text-white max-md:flex-1"
                 >
                   {label}
                 </button>
@@ -164,7 +164,7 @@ export default function CastingPage() {
         )}
 
         {wall.length > 0 && (
-          <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-x-5 md:gap-y-10">
+          <div className="stagger-grid mt-8 grid grid-cols-2 gap-x-4 gap-y-8 md:grid-cols-4 md:gap-x-5 md:gap-y-10">
             {wall.map((m, i) => card(m, i === 0))}
           </div>
         )}
@@ -253,7 +253,7 @@ function CompCard({
         }`}
         style={{ background: low ? "#d9d3d9" : paperOf(c.id) }}
       >
-        <Figure id={c.id} className={`absolute inset-x-0 bottom-0 h-[97%] w-full ${low ? "grayscale" : ""}`} />
+        <Figure id={c.id} className={`absolute inset-x-0 bottom-0 h-[97%] w-full transition-transform duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:scale-[1.04] ${low ? "grayscale" : ""}`} />
       </div>
 
       <div className="mt-3 flex items-start justify-between gap-2">
@@ -278,7 +278,7 @@ function CompCard({
         disabled={blocked && !picked}
         title={blocked && !picked ? copy.maxPicksTitle(MAX_PICKS) : undefined}
         aria-label={picked ? copy.removeCreator(c.name) : copy.pickCreator(c.name)}
-        className={`absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full transition-transform active:scale-90 disabled:opacity-40 ${
+        className={`absolute top-3 right-3 z-10 flex size-11 items-center justify-center rounded-full transition-[transform,background-color] duration-200 ease-out active:scale-90 disabled:opacity-40 ${
           picked ? "bg-key" : "bg-wall hover:bg-key"
         }`}
       >
