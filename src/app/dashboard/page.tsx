@@ -17,6 +17,7 @@ import { translate, usePhrases, type Phrase } from "@/lib/phrases";
 import { getJson, useSession } from "@/lib/session";
 import { useStore } from "@/lib/store";
 import type { BusinessStats, CreatorStats, PartnerMonth } from "@/lib/types";
+import { useTilt } from "@/lib/use-tilt";
 
 type Stats = BusinessStats | CreatorStats;
 const ALL = "all";
@@ -128,9 +129,10 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
         </div>
       )}
 
-      <section aria-label={tr("Totals")} className="stagger-grid mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+      <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <Hero label={tr("Money spent")} value={euro(spent)} delta={prev && delta(spent, prev.spent, euro, prev.month, lang)} note={stats.committed > 0 ? tr("Plus {amount} promised right now to creators who haven't posted yet", { amount: euro(stats.committed) }) : tr("Paid when a creator's post goes live")} />
         <Tile
+          i={1}
           label={tr("Revenue")}
           value={euroCompact(revenue)}
           delta={prev && delta(revenue, prev.revenue, euroCompact, prev.month, lang)}
@@ -141,12 +143,13 @@ function BusinessView({ stats, selected, single, onSelect }: ViewProps<BusinessS
           }
         />
         <Tile
+          i={2}
           label={tr("Views from paid posts")}
           value={compact(views)}
           delta={prev && delta(views, prev.views, compact, prev.month, lang)}
           note={cpm !== null ? `€${cpm.toFixed(2)} CPM / 1K · vs ~€18 avg` : undefined}
         />
-        <Tile label={tr("Creators you worked with")} value={String(creators.length)} note={tr("Sent at least one offer")} />
+        <Tile i={3} label={tr("Creators you worked with")} value={String(creators.length)} note={tr("Sent at least one offer")} />
       </section>
 
       <section aria-label={tr("By month")} className="stagger-grid mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -275,11 +278,11 @@ function CreatorView({ stats, selected, single, onSelect }: ViewProps<CreatorSta
         </section>
       )}
 
-      <section aria-label={tr("Totals")} className="stagger-grid mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
+      <section aria-label={tr("Totals")} className="mt-8 grid gap-4 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
         <Hero label={tr("Money earned")} value={euro(earned)} delta={prev && delta(earned, prev.earned, euro, prev.month, lang)} note={tr("Counted when your post goes live")} />
-        <Tile label={tr("Views from paid posts")} value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month, lang)} />
-        <Tile label={tr("Offers")} value={String(sum("offers"))} delta={prev && delta(sum("offers"), prev.offers, String, prev.month, lang)} note={stats.pending > 0 ? tr("{n} waiting for your answer", { n: stats.pending }) : undefined} />
-        <Tile label={tr("Businesses you partnered with")} value={String(partnered)} note={tr("You posted for them")} />
+        <Tile i={1} label={tr("Views from paid posts")} value={compact(sum("views"))} delta={prev && delta(sum("views"), prev.views, compact, prev.month, lang)} />
+        <Tile i={2} label={tr("Offers")} value={String(sum("offers"))} delta={prev && delta(sum("offers"), prev.offers, String, prev.month, lang)} note={stats.pending > 0 ? tr("{n} waiting for your answer", { n: stats.pending }) : undefined} />
+        <Tile i={3} label={tr("Businesses you partnered with")} value={String(partnered)} note={tr("You posted for them")} />
       </section>
 
       <section aria-label={tr("By month")} className="stagger-grid mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -352,8 +355,9 @@ function delta(now: number, before: number, fmt: (n: number) => string, month: s
 }
 
 function Hero({ label, value, delta, note }: { label: string; value: string; delta?: string | null; note?: string }) {
+  const { ref, handlers } = useTilt<HTMLDivElement>(4);
   return (
-    <div className="rounded-xl bg-ink p-5 text-white md:p-6">
+    <div ref={ref} {...handlers} className="tilt rise rounded-xl bg-ink p-5 text-white md:p-6">
       <p className="font-semibold text-white/80">{label}</p>
       <p className="mt-2 text-[clamp(3rem,6vw,4.5rem)] leading-none font-semibold tracking-tight">{value}</p>
       {delta && <p className="mt-3 text-sm font-semibold">{delta}</p>}
@@ -362,9 +366,10 @@ function Hero({ label, value, delta, note }: { label: string; value: string; del
   );
 }
 
-function Tile({ label, value, delta, note }: { label: string; value: string; delta?: string | null; note?: string }) {
+function Tile({ label, value, delta, note, i = 0 }: { label: string; value: string; delta?: string | null; note?: string; i?: number }) {
+  const { ref, handlers } = useTilt<HTMLDivElement>(5);
   return (
-    <div className="rounded-xl bg-floor p-5 md:p-6">
+    <div ref={ref} {...handlers} className="tilt rise rounded-xl bg-floor p-5 md:p-6" style={{ ["--i" as string]: i }}>
       <p className="font-semibold text-soft">{label}</p>
       <p className="mt-2 text-4xl leading-none font-semibold tracking-tight">{value}</p>
       {delta && <p className="mt-3 text-sm font-semibold">{delta}</p>}

@@ -46,8 +46,8 @@ export function MonthBars({
     const el = figureRef.current;
     if (!el || entered) return;
     if (typeof IntersectionObserver === "undefined") {
-      setEntered(true);
-      return;
+      const id = requestAnimationFrame(() => setEntered(true));
+      return () => cancelAnimationFrame(id);
     }
     const observer = new IntersectionObserver(
       (entries) => {

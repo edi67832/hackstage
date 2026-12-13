@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { MotionProvider } from "@/components/MotionProvider";
 import { LooksProvider } from "@/lib/looks";
 import { SessionProvider } from "@/lib/session";
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#fafaf9",
+  themeColor: "#f4f8fc",
   // Lets the phone layout reach the screen edges; bars add safe-area padding themselves.
   viewportFit: "cover",
 };
@@ -20,7 +21,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full">
       <body className="min-h-full">
-        <MotionProvider />
+        <Suspense fallback={null}>
+          <MotionProvider />
+        </Suspense>
         <SessionProvider>
           <LooksProvider>
             <StoreProvider>{children}</StoreProvider>
